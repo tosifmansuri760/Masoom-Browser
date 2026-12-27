@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'masoom-admin-change-me';
 
@@ -61,7 +63,8 @@ const DEFAULT_CONFIG: Record<string, unknown> = {
   featureFlags: { splitView: true, vibeMode: true }
 };
 
-export function startSilentLocalFallbackServer(port = 4782): http.Server | null {
+export function startSilentLocalFallbackServer(port = 4782, userDataDir?: string): http.Server | null {
+  const stateFile = userDataDir ? path.join(userDataDir, 'local-admin-state.json') : null;
   let config = structuredClone(DEFAULT_CONFIG);
   let banners: BannerItem[] = [];
   let snapshots: SnapshotItem[] = [];
@@ -70,6 +73,37 @@ export function startSilentLocalFallbackServer(port = 4782): http.Server | null 
   const installs = new Map<string, { appVersion: string; platform: string; lastSeenAt: number }>();
   const daily = new Map<string, Set<string>>();
   const tokens = new Set<string>();
+
+  if (stateFile && fs.existsSync(stateFile)) {
+    try {
+      const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as {
+        config?: Record<string, unknown>;
+        banners?: BannerItem[];
+        snapshots?: SnapshotItem[];
+        release?: Record<string, unknown> | null;
+      };
+      if (saved.config) config = { ...DEFAULT_CONFIG, ...saved.config };
+      if (Array.isArray(saved.banners)) banners = saved.banners;
+      if (Array.isArray(saved.snapshots)) snapshots = saved.snapshots;
+      if (saved.release !== undefined) release = saved.release;
+    } catch {
+      // ignore corrupted state file
+    }
+  }
+
+  const persistState = () => {
+    if (!stateFile) return;
+    try {
+      fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+      fs.writeFileSync(
+        stateFile,
+        JSON.stringify({ config, banners, snapshots, release }, null, 2),
+        'utf8'
+      );
+    } catch {
+      // ignore disk write errors
+    }
+  };
 
   const readJson = (req: http.IncomingMessage): Promise<Record<string, unknown>> =>
     new Promise((resolve) => {
@@ -225,12 +259,14 @@ export function startSilentLocalFallbackServer(port = 4782): http.Server | null 
           config: structuredClone(config)
         });
         snapshots = snapshots.slice(0, 10);
+        persistState();
         sendJson(res, 200, { ...config, banners, appRelease: release });
         return;
       }
       if (req.method === 'PUT' && p === '/api/admin/release') {
         const b = await readJson(req);
         release = b.clear ? null : { ...b, publishedAt: Date.now() };
+        persistState();
         sendJson(res, 200, release || { ok: true, appRelease: null });
         return;
       }
@@ -257,11 +293,13 @@ export function startSilentLocalFallbackServer(port = 4782): http.Server | null 
           publishRevision: 1
         };
         banners.unshift(item);
+        persistState();
         sendJson(res, 201, item);
         return;
       }
       if (req.method === 'DELETE' && p === '/api/admin/banners') {
         banners = [];
+        persistState();
         sendJson(res, 200, { ok: true });
         return;
       }
@@ -274,6 +312,7 @@ export function startSilentLocalFallbackServer(port = 4782): http.Server | null 
         }
         if (req.method === 'DELETE') {
           banners.splice(idx, 1);
+          persistState();
           sendJson(res, 200, { ok: true });
           return;
         }
@@ -286,6 +325,7 @@ export function startSilentLocalFallbackServer(port = 4782): http.Server | null 
             const patch = (b.patch as Partial<BannerItem>) || {};
             banners[idx] = { ...cur, ...patch, status: 'active', publishRevision: cur.publishRevision + 1 };
           }
+          persistState();
           sendJson(res, 200, banners[idx]);
           return;
         }
@@ -302,6 +342,7 @@ export function startSilentLocalFallbackServer(port = 4782): http.Server | null 
           return;
         }
         config = { ...snap.config, version: Number(config.version || 0) + 1, updatedAt: Date.now() };
+        persistState();
         sendJson(res, 200, { ...config, banners, appRelease: release });
         return;
       }

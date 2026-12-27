@@ -191,34 +191,39 @@ export const App: React.FC = () => {
     setTimeout(() => setToastMsg(''), 4000);
   };
 
-  const fetchAll = useCallback(async () => {
-    if (!token) return;
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const [statsRes, cfgRes, bnrRes, snapRes] = await Promise.all([
-        fetch(`${apiBase}/api/admin/stats`, { headers }),
-        fetch(`${apiBase}/api/admin/config`, { headers }),
-        fetch(`${apiBase}/api/admin/banners`, { headers }),
-        fetch(`${apiBase}/api/admin/snapshots`, { headers })
-      ]);
-      if (statsRes.status === 401) {
-        setToken('');
-        localStorage.removeItem('masoom_admin_token');
-        return;
+  const fetchAll = useCallback(
+    async (includeConfig = false) => {
+      if (!token) return;
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const [statsRes, cfgRes, bnrRes, snapRes] = await Promise.all([
+          fetch(`${apiBase}/api/admin/stats`, { headers }),
+          includeConfig ? fetch(`${apiBase}/api/admin/config`, { headers }) : Promise.resolve(null),
+          fetch(`${apiBase}/api/admin/banners`, { headers }),
+          fetch(`${apiBase}/api/admin/snapshots`, { headers })
+        ]);
+        if (statsRes.status === 401) {
+          setToken('');
+          localStorage.removeItem('masoom_admin_token');
+          return;
+        }
+        if (statsRes.ok) setStats((await statsRes.json()) as AnalyticsStats);
+        if (cfgRes && cfgRes.ok) {
+          setConfig((await cfgRes.json()) as RemoteConfig);
+        }
+        if (bnrRes.ok) setBanners((await bnrRes.json()) as BannerRecord[]);
+        if (snapRes.ok) setSnapshots((await snapRes.json()) as ConfigSnapshot[]);
+      } catch {
+        showToast('Failed to reach Masoom Server.');
       }
-      if (statsRes.ok) setStats((await statsRes.json()) as AnalyticsStats);
-      if (cfgRes.ok) setConfig((await cfgRes.json()) as RemoteConfig);
-      if (bnrRes.ok) setBanners((await bnrRes.json()) as BannerRecord[]);
-      if (snapRes.ok) setSnapshots((await snapRes.json()) as ConfigSnapshot[]);
-    } catch {
-      showToast('Failed to reach Masoom Server.');
-    }
-  }, [apiBase, token]);
+    },
+    [apiBase, token]
+  );
 
   useEffect(() => {
-    void fetchAll();
+    void fetchAll(true);
     if (!token) return;
-    const timer = setInterval(() => void fetchAll(), 15_000);
+    const timer = setInterval(() => void fetchAll(false), 15_000);
     return () => clearInterval(timer);
   }, [fetchAll, token]);
 
@@ -447,7 +452,7 @@ export const App: React.FC = () => {
     });
     if (res.ok) {
       showToast('Rolled back to selected snapshot!');
-      void fetchAll();
+      void fetchAll(true);
     }
   };
 
@@ -515,7 +520,7 @@ export const App: React.FC = () => {
           <div className="muted">Connected to {apiBase}</div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn" onClick={() => void fetchAll()}>
+          <button className="btn" onClick={() => void fetchAll(true)}>
             <RefreshCw size={14} /> Refresh
           </button>
           <button

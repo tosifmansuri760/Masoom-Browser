@@ -30,7 +30,7 @@ function createAdminWindow(): void {
 }
 
 app.whenReady().then(() => {
-  localServer = startSilentLocalFallbackServer(4782);
+  localServer = startSilentLocalFallbackServer(4782, app.getPath('userData'));
   createAdminWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

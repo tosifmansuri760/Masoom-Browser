@@ -61,7 +61,7 @@ jobs:
             masoom-admin/release/Masoom Admin.exe
             masoom-admin/release/Masoom Admin Setup *.exe
 
-      - name: Publish GitHub Release (v2.3.0)
+      - name: Publish GitHub Release (v2.3.1)
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -69,9 +69,9 @@ jobs:
           $browserFiles = @(Get-ChildItem -Path "dist\Masoom Setup *.exe", "dist\Masoom *.exe" | Select-Object -Unique -ExpandProperty FullName)
           $adminFiles = @(Get-ChildItem -Path "masoom-admin\release\Masoom Admin.exe", "masoom-admin\release\Masoom Admin Setup *.exe" | Select-Object -Unique -ExpandProperty FullName)
           $files = $browserFiles + $adminFiles
-          gh release view v2.3.0 2>$null
+          gh release view v2.3.1 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v2.3.0 $files --clobber
+            gh release upload v2.3.1 $files --clobber
           } else {
-            gh release create v2.3.0 $files --title "Masoom Browser & Admin v2.3.0" --notes "Masoom Browser & Admin v2.3.0 — Netlify Serverless Backend, GitHub Releases In-App Auto-Updater, Dual Banners + Banner History, 12:00 AM IST Daily Rotations, Festival Themes, Snapshots & Rollback, Targeting, and Kill-Switch."
+            gh release create v2.3.1 $files --title "Masoom Browser & Admin v2.3.1" --notes "Masoom Browser & Admin v2.3.1 — Fixes 15s polling overwriting unsaved edits in Admin Studio and adds disk persistence to Masoom Admin's embedded local server."
           }
