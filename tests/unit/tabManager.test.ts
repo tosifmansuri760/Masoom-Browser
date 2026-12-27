@@ -28,6 +28,7 @@ function makeTab(overrides: Partial<TabInfo> = {}): TabInfo {
     isHttps: true,
     insecureWarning: false,
     lastActiveAt: 1000,
+    spaceId: 'personal',
     ...overrides
   };
 }

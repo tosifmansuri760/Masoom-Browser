@@ -17,9 +17,11 @@ import type {
   PermissionDecision,
   PermissionRecord,
   ReaderArticle,
+  RemoteConfigStatus,
+  SpaceId,
+  SplitViewState,
   SystemVersions,
   TabInfo,
-  TorState,
   WindowMode
 } from '../shared/types';
 
@@ -29,8 +31,8 @@ export interface WindowInitPayload {
   platform: NodeJS.Platform;
   settings: BrowserSettings;
   bookmarks: { bookmarks: BookmarkItem[]; folders: BookmarkFolder[] };
-  torState: TorState;
   adblockStats: AdblockStats;
+  remoteConfig: RemoteConfigStatus;
 }
 
 const api = {
@@ -40,12 +42,13 @@ const api = {
   maximizeWindow: (windowId: number) => ipcRenderer.invoke(IPC.WINDOW_MAXIMIZE, windowId),
   closeWindow: (windowId: number) => ipcRenderer.invoke(IPC.WINDOW_CLOSE, windowId),
   toggleFullscreen: (windowId: number) => ipcRenderer.invoke(IPC.WINDOW_FULLSCREEN, windowId),
-  setChromeMetrics: (windowId: number, topOffset: number, overlayOpen: boolean) =>
-    ipcRenderer.invoke(IPC.WINDOW_CHROME_METRICS, { windowId, topOffset, overlayOpen }),
+  setChromeMetrics: (windowId: number, topOffset: number, leftOffset: number, overlayOpen: boolean) =>
+    ipcRenderer.invoke(IPC.WINDOW_CHROME_METRICS, { windowId, topOffset, leftOffset, overlayOpen }),
   setDefaultBrowser: () => ipcRenderer.invoke(IPC.WINDOW_SET_DEFAULT_BROWSER) as Promise<boolean>,
 
   // Tabs
-  newTab: (windowId: number, url?: string) => ipcRenderer.invoke(IPC.TAB_NEW, { windowId, url }),
+  newTab: (windowId: number, url?: string, spaceId?: SpaceId) =>
+    ipcRenderer.invoke(IPC.TAB_NEW, { windowId, url, spaceId }),
   closeTab: (windowId: number, tabId: string) => ipcRenderer.invoke(IPC.TAB_CLOSE, { windowId, tabId }),
   switchTab: (windowId: number, tabId: string) => ipcRenderer.invoke(IPC.TAB_SWITCH, { windowId, tabId }),
   switchTabByIndex: (windowId: number, index: number) =>
@@ -86,11 +89,14 @@ const api = {
   suggest: (windowId: number, query: string) =>
     ipcRenderer.invoke(IPC.OMNIBOX_SUGGEST, { windowId, query }) as Promise<OmniboxSuggestion[]>,
 
-  // Tor
-  connectTor: () => ipcRenderer.invoke(IPC.TOR_CONNECT) as Promise<TorState>,
-  disconnectTor: () => ipcRenderer.invoke(IPC.TOR_DISCONNECT) as Promise<TorState>,
-  newTorIdentity: () => ipcRenderer.invoke(IPC.TOR_NEW_IDENTITY) as Promise<TorState>,
-  getTorState: () => ipcRenderer.invoke(IPC.TOR_GET_STATE) as Promise<TorState>,
+  // Spaces, Split View & Remote Config
+  setTabSpace: (windowId: number, tabId: string, spaceId: SpaceId) =>
+    ipcRenderer.invoke(IPC.TAB_SET_SPACE, { windowId, tabId, spaceId }),
+  toggleSplitView: (windowId: number, secondaryTabId?: string | null) =>
+    ipcRenderer.invoke(IPC.SPLIT_VIEW_TOGGLE, { windowId, secondaryTabId }) as Promise<SplitViewState>,
+  setSplitRatio: (windowId: number, ratio: number) =>
+    ipcRenderer.invoke(IPC.SPLIT_VIEW_SET_RATIO, { windowId, ratio }) as Promise<SplitViewState>,
+  getRemoteConfig: () => ipcRenderer.invoke(IPC.REMOTE_CONFIG_GET) as Promise<RemoteConfigStatus>,
 
   // Adblock
   getAdblockStats: (windowId?: number) =>
@@ -217,10 +223,15 @@ const api = {
     ipcRenderer.on(IPC.TAB_READER_DATA, handler);
     return () => ipcRenderer.removeListener(IPC.TAB_READER_DATA, handler);
   },
-  onTorState: (cb: (state: TorState) => void) => {
-    const handler = (_e: Electron.IpcRendererEvent, state: TorState) => cb(state);
-    ipcRenderer.on(IPC.TOR_STATE, handler);
-    return () => ipcRenderer.removeListener(IPC.TOR_STATE, handler);
+  onSplitViewUpdated: (cb: (split: SplitViewState) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, split: SplitViewState) => cb(split);
+    ipcRenderer.on(IPC.SPLIT_VIEW_UPDATED, handler);
+    return () => ipcRenderer.removeListener(IPC.SPLIT_VIEW_UPDATED, handler);
+  },
+  onRemoteConfigUpdated: (cb: (status: RemoteConfigStatus) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, status: RemoteConfigStatus) => cb(status);
+    ipcRenderer.on(IPC.REMOTE_CONFIG_UPDATED, handler);
+    return () => ipcRenderer.removeListener(IPC.REMOTE_CONFIG_UPDATED, handler);
   },
   onSettingsUpdated: (cb: (settings: BrowserSettings) => void) => {
     const handler = (_e: Electron.IpcRendererEvent, settings: BrowserSettings) => cb(settings);

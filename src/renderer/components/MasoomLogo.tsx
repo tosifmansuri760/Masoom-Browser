@@ -1,27 +1,31 @@
 import React from 'react';
 
-export const MasoomLogo: React.FC<{ size?: number }> = ({ size = 40 }) => (
-  <svg width={size} height={size} viewBox="0 0 128 128" fill="none" aria-label="Masoom Logo">
-    <defs>
-      <linearGradient id="masoomLogoGrad" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#38BDF8" />
-        <stop offset="55%" stopColor="#6366F1" />
-        <stop offset="100%" stopColor="#8B5CF6" />
-      </linearGradient>
-    </defs>
-    <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#masoomLogoGrad)" />
-    <path
-      d="M64 24L96 38V62C96 82.5 82.3 99.6 64 106C45.7 99.6 32 82.5 32 62V38L64 24Z"
-      fill="#0B1120"
-      fillOpacity="0.88"
-    />
-    <path
-      d="M44 74V50L64 64L84 50V74"
-      stroke="#E0E7FF"
-      strokeWidth="6.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <circle cx="64" cy="43" r="4.5" fill="#38BDF8" />
+export const MasoomLogo: React.FC<{ size?: number }> = ({ size = 28 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 64 64"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-label="Masoom Logo"
+  >
+    <circle cx="32" cy="32" r="30" fill="#25282e" stroke="#3a3f47" strokeWidth="2" />
+    {/* Explorer hat brim & crown */}
+    <path d="M20 24 C21 15 43 15 44 24 Z" fill="#1c1e21" stroke="#9ca3af" strokeWidth="1.6" />
+    <ellipse cx="32" cy="24" rx="16" ry="3.2" fill="#141517" stroke="#9ca3af" strokeWidth="1.4" />
+    <rect x="28" y="19" width="8" height="2.6" rx="1" fill="#d97706" />
+    {/* Friendly face + glasses */}
+    <circle cx="32" cy="33" r="11" fill="#f3f4f6" />
+    <circle cx="27.5" cy="33" r="3.4" stroke="#1f2937" strokeWidth="1.5" />
+    <circle cx="36.5" cy="33" r="3.4" stroke="#1f2937" strokeWidth="1.5" />
+    <line x1="30.9" y1="33" x2="33.1" y2="33" stroke="#1f2937" strokeWidth="1.5" />
+    <circle cx="27.5" cy="33" r="1.1" fill="#141517" />
+    <circle cx="36.5" cy="33" r="1.1" fill="#141517" />
+    <path d="M29 38.5 Q32 41 35 38.5" stroke="#141517" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+    {/* Subtle M collar badge */}
+    <path d="M21 48 C23 43 41 43 43 48" stroke="#9ca3af" strokeWidth="1.5" fill="none" />
+    <text x="32" y="54" textAnchor="middle" fill="#e5e7eb" fontFamily="system-ui, sans-serif" fontSize="9" fontWeight="700">
+      M
+    </text>
   </svg>
 );

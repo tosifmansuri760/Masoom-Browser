@@ -84,7 +84,7 @@ export const ExtensionsPage: React.FC<ExtensionsPageProps> = ({ settings }) => {
           Masoom uses Electron&apos;s Chromium extension loader (<code>session.loadExtension</code>). Core Manifest V2/V3
           content scripts, declarativeNetRequest, and standard storage APIs work, while Chrome Web Store sync,
           <code>chrome.identity</code>, <code>chrome.tabs.captureVisibleTab</code>, and some Chrome-specific UI surfaces
-          are not supported by Electron. Extensions are never auto-loaded into Private or Tor windows.
+          are not supported by Electron. Extensions are never auto-loaded into Private windows.
         </p>
       </div>
 

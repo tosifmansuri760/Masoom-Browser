@@ -10,7 +10,7 @@ import {
   type Session
 } from 'electron';
 import { IPC } from '../../shared/channels';
-import type { ReaderArticle, TabInfo, WindowMode } from '../../shared/types';
+import type { ReaderArticle, SpaceId, SplitViewState, TabInfo, WindowMode } from '../../shared/types';
 import { resolveUserInput } from '../../shared/utils/urlResolver';
 import type { MasoomDatabase } from '../database/db';
 import type { AdBlockEngine } from '../adblock/AdBlockEngine';
@@ -22,12 +22,11 @@ import type { HistoryManager } from '../history/history-manager';
 import { PermissionManager } from '../privacy/PermissionManager';
 import { RequestHardener } from '../privacy/RequestHardener';
 import { extractAndSanitizeArticle } from '../reader/ReaderExtractor';
+import type { RemoteConfigClient } from '../remote/RemoteConfigClient';
 import { classifyNetworkError, isExternalProtocol, isSafeNavigationUrl } from '../security/guards';
 import { SessionManager } from '../tabs/SessionManager';
 import { PerformanceManager } from '../performance/PerformanceManager';
 import { TabManager } from '../tabs/TabManager';
-import type { TorProcessManager } from '../tor/TorProcessManager';
-import type { TorSessionGuard } from '../tor/TorSessionGuard';
 import { PrivateWindowManager, buildPrivatePartitionName } from './PrivateWindowManager';
 
 interface ManagedWindow {
@@ -38,7 +37,9 @@ interface ManagedWindow {
   views: Map<string, WebContentsView>;
   activeTabId: string | null;
   topOffset: number;
+  leftOffset: number;
   overlayOpen: boolean;
+  split: SplitViewState;
 }
 
 export class WindowManager {
@@ -54,8 +55,7 @@ export class WindowManager {
       database: MasoomDatabase;
       permissionManager: PermissionManager;
       requestHardener: RequestHardener;
-      torManager: TorProcessManager;
-      torSessionGuard: TorSessionGuard;
+      remoteConfigClient: RemoteConfigClient;
       privateWindowManager: PrivateWindowManager;
       adBlockEngine: AdBlockEngine;
       cosmeticInjector: CosmeticInjector;
@@ -67,12 +67,8 @@ export class WindowManager {
       sessionManager: SessionManager;
     }
   ) {
-    this.deps.torManager.on('state-changed', (state) => {
-      for (const entry of this.windows.values()) {
-        if (entry.mode === 'tor' && !entry.win.isDestroyed()) {
-          entry.win.webContents.send(IPC.TOR_STATE, state);
-        }
-      }
+    this.deps.remoteConfigClient.on('updated', () => {
+      this.broadcastRemoteConfig();
     });
 
     this.performanceManager = new PerformanceManager(
@@ -109,8 +105,6 @@ export class WindowManager {
 
   private configureSession(ses: Session, mode: WindowMode, windowId: number): void {
     this.deps.adBlockEngine.attachToSession(ses, {
-      isTorSession: mode === 'tor',
-      isTorBlocked: (url) => this.deps.torSessionGuard.isRequestBlocked(url, this.deps.torManager.getState()),
       getPageUrl: (wcId) => this.getPageUrlForWebContentsId(wcId),
       onBeforeTopLevel: (details) =>
         this.deps.requestHardener.hardenTopLevelRequest(details.url, this.deps.database.getSettings()),
@@ -139,9 +133,9 @@ export class WindowManager {
       minHeight: 540,
       frame: isMac,
       titleBarStyle: isMac ? 'hiddenInset' : 'default',
-      title: mode === 'tor' ? 'Masoom — Private with Tor' : mode === 'private' ? 'Masoom — Private' : 'Masoom',
+      title: mode === 'private' ? 'Masoom — Private' : 'Masoom',
       icon: path.join(process.cwd(), 'resources', 'icons', 'icon.png'),
-      backgroundColor: mode === 'tor' ? '#120d26' : mode === 'private' ? '#161426' : '#0f172a',
+      backgroundColor: '#141517',
       webPreferences: {
         preload: path.join(__dirname, '../preload/index.js'),
         contextIsolation: true,
@@ -160,14 +154,6 @@ export class WindowManager {
       this.configureSession(ses, mode, windowId);
       this.deps.privateWindowManager.registerSession(windowId, mode, ses);
     }
-    if (mode === 'tor') {
-      const torCfg = this.deps.database.getSettings().tor;
-      await this.deps.torSessionGuard.bindSession(
-        ses,
-        torCfg.socksHost || '127.0.0.1',
-        Number(torCfg.socksPort) || 9050
-      );
-    }
 
     const managed: ManagedWindow = {
       windowId,
@@ -176,8 +162,10 @@ export class WindowManager {
       session: ses,
       views: new Map(),
       activeTabId: null,
-      topOffset: 112,
-      overlayOpen: false
+      topOffset: 0,
+      leftOffset: 248,
+      overlayOpen: false,
+      split: { enabled: false, secondaryTabId: null, ratio: 0.5 }
     };
     this.windows.set(windowId, managed);
     this.deps.tabManager.initWindow(windowId);
@@ -197,18 +185,11 @@ export class WindowManager {
         platform: process.platform,
         settings: this.deps.database.getSettings(),
         bookmarks: this.deps.bookmarksManager.getAll(),
-        torState: this.deps.torManager.getState(),
-        adblockStats: this.deps.adBlockEngine.getStats()
+        adblockStats: this.deps.adBlockEngine.getStats(),
+        remoteConfig: this.deps.remoteConfigClient.getStatus()
       });
 
       const settings = this.deps.database.getSettings();
-      if (mode === 'tor' && settings.tor.autoConnect) {
-        void this.deps.torManager.start().then((st) => {
-          if (st.status === 'connected') {
-            void this.deps.torSessionGuard.bindSession(ses, st.socksHost, st.socksPort);
-          }
-        });
-      }
 
       if (initialUrl) {
         this.createTab(windowId, initialUrl);
@@ -233,7 +214,7 @@ export class WindowManager {
           this.createTab(windowId, 'masoom://newtab');
         }
       } else {
-        this.createTab(windowId, mode === 'tor' ? 'masoom://tor-newtab' : 'masoom://private-newtab');
+        this.createTab(windowId, 'masoom://private-newtab');
       }
     });
 
@@ -261,12 +242,6 @@ export class WindowManager {
       this.windows.delete(windowId);
 
       if (mode !== 'normal') {
-        if (mode === 'tor') {
-          const remainingTor = this.deps.torSessionGuard.unbindSession(ses);
-          if (remainingTor === 0) {
-            await this.deps.torManager.stop();
-          }
-        }
         await this.deps.privateWindowManager.teardownWindow(
           windowId,
           this.deps.database.getSettings().privateMode.clearOnClose
@@ -293,7 +268,7 @@ export class WindowManager {
           { label: 'Reopen Closed Tab', accelerator: 'CmdOrCtrl+Shift+T', click: () => this.restoreClosedTab(win.id) },
           { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => void this.createWindow('normal') },
           { label: 'New Private Window', accelerator: 'CmdOrCtrl+Shift+N', click: () => void this.createWindow('private') },
-          { label: 'New Tor Window', accelerator: 'CmdOrCtrl+Alt+N', click: () => void this.createWindow('tor') },
+          { label: 'Command Palette', accelerator: 'CmdOrCtrl+K', click: () => sendShortcut('command-palette') },
           { type: 'separator' },
           { label: 'Print', accelerator: 'CmdOrCtrl+P', click: () => this.printActiveTab(win.id) },
           {
@@ -347,11 +322,7 @@ export class WindowManager {
 
     const wc = view.webContents;
     this.deps.permissionManager.applyWebContentsPrivacy(wc, managed.mode);
-    if (managed.mode === 'tor') {
-      this.deps.torSessionGuard.applyWebContentsGuard(wc);
-    } else {
-      wc.setWebRTCIPHandlingPolicy(this.deps.database.getSettings().privacy.webrtcPolicy);
-    }
+    wc.setWebRTCIPHandlingPolicy(this.deps.database.getSettings().privacy.webrtcPolicy);
     managed.views.set(tab.id, view);
     this.wcToTab.set(wc.id, { windowId: managed.windowId, tabId: tab.id });
 
@@ -373,7 +344,10 @@ export class WindowManager {
       if (!mod) return;
 
       const lower = input.key.toLowerCase();
-      if (lower === 't' && !input.shift) {
+      if (lower === 'k') {
+        event.preventDefault();
+        managed.win.webContents.send(IPC.SHORTCUT_TRIGGERED, 'command-palette');
+      } else if (lower === 't' && !input.shift) {
         event.preventDefault();
         this.createTab(managed.windowId, managed.mode === 'normal' ? 'masoom://newtab' : 'masoom://private');
       } else if (lower === 't' && input.shift) {
@@ -516,15 +490,6 @@ export class WindowManager {
     wc.on('did-navigate-in-page', (_e, url) => onNav(url));
 
     wc.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL) => {
-      if (managed.mode === 'tor' && this.deps.torManager.getState().status !== 'connected') {
-        if (!managed.win.isDestroyed()) {
-          managed.win.webContents.send(
-            IPC.TAB_LOAD_ERROR,
-            classifyNetworkError(tab.id, -130, 'ERR_PROXY_CONNECTION_FAILED', validatedURL, true)
-          );
-        }
-        return;
-      }
       if (errorCode === -3) return;
       const origHttp = this.deps.requestHardener.consumeUpgradedFallback(validatedURL);
       if (origHttp && !managed.win.isDestroyed()) {
@@ -537,7 +502,7 @@ export class WindowManager {
         });
         return;
       }
-      const info = classifyNetworkError(tab.id, errorCode, errorDescription, validatedURL, managed.mode === 'tor');
+      const info = classifyNetworkError(tab.id, errorCode, errorDescription, validatedURL);
       if (!managed.win.isDestroyed()) {
         managed.win.webContents.send(IPC.TAB_LOAD_ERROR, info);
       }
@@ -574,7 +539,7 @@ export class WindowManager {
   createTab(
     windowId: number,
     rawInput = 'masoom://newtab',
-    opts?: { pinned?: boolean; suspended?: boolean; title?: string }
+    opts?: { pinned?: boolean; suspended?: boolean; title?: string; spaceId?: SpaceId }
   ): TabInfo | null {
     const managed = this.windows.get(windowId);
     if (!managed || managed.win.isDestroyed()) return null;
@@ -608,7 +573,8 @@ export class WindowManager {
       blockedTrackers: 0,
       isHttps: resolved.url.startsWith('https://'),
       insecureWarning: resolved.url.startsWith('http://'),
-      lastActiveAt: Date.now()
+      lastActiveAt: Date.now(),
+      spaceId: opts?.spaceId ?? 'personal'
     };
 
     if (isLazySuspended) {
@@ -953,24 +919,92 @@ export class WindowManager {
     this.navigateTab(windowId, undefined, httpUrl);
   }
 
-  async resetTorIdentitySessions(): Promise<void> {
-    for (const managed of this.windows.values()) {
-      if (managed.mode !== 'tor') continue;
-      await Promise.allSettled([
-        managed.session.clearStorageData(),
-        managed.session.clearCache(),
-        managed.session.clearAuthCache(),
-        managed.session.clearHostResolverCache()
-      ]);
-    }
-  }
-
-  setChromeMetrics(windowId: number, topOffset: number, overlayOpen: boolean): void {
+  setChromeMetrics(windowId: number, topOffset: number, leftOffset: number, overlayOpen: boolean): void {
     const managed = this.windows.get(windowId);
     if (!managed) return;
     managed.topOffset = topOffset;
+    managed.leftOffset = leftOffset;
     managed.overlayOpen = overlayOpen;
     this.layoutActiveTab(windowId);
+  }
+
+  setTabSpace(windowId: number, tabId: string, spaceId: SpaceId): void {
+    const tab = this.deps.tabManager.getTab(windowId, tabId);
+    if (!tab) return;
+    tab.spaceId = spaceId;
+    this.emitTabs(windowId);
+  }
+
+  toggleSplitView(windowId: number, secondaryTabId?: string | null): SplitViewState {
+    const managed = this.windows.get(windowId);
+    if (!managed) return { enabled: false, secondaryTabId: null, ratio: 0.5 };
+
+    if (managed.split.enabled && !secondaryTabId) {
+      if (managed.split.secondaryTabId) {
+        const secView = managed.views.get(managed.split.secondaryTabId);
+        if (secView) {
+          secView.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+          try {
+            managed.win.contentView.removeChildView(secView);
+          } catch {
+            // ignore
+          }
+        }
+      }
+      managed.split = { enabled: false, secondaryTabId: null, ratio: managed.split.ratio };
+    } else {
+      const tabs = this.deps.tabManager.getTabs(windowId);
+      const targetSecId =
+        secondaryTabId ??
+        tabs.find((t) => t.id !== managed.activeTabId && !t.url.startsWith('masoom://'))?.id ??
+        tabs.find((t) => t.id !== managed.activeTabId)?.id ??
+        null;
+
+      if (!targetSecId) {
+        const created = this.createTab(windowId, 'https://duckduckgo.com');
+        if (created) {
+          managed.split = { enabled: true, secondaryTabId: created.id, ratio: managed.split.ratio };
+        }
+      } else {
+        managed.split = { enabled: true, secondaryTabId: targetSecId, ratio: managed.split.ratio };
+      }
+
+      if (managed.split.enabled && managed.split.secondaryTabId) {
+        const secTab = this.deps.tabManager.getTab(windowId, managed.split.secondaryTabId);
+        let secView = managed.views.get(managed.split.secondaryTabId);
+        if (secTab && (!secView || secTab.suspended)) {
+          secView = this.createViewForTab(managed, secTab);
+          this.deps.tabManager.markAwoken(windowId, secTab.id, secView.webContents.id);
+          if (secTab.url && !secTab.url.startsWith('masoom://')) {
+            void secView.webContents.loadURL(secTab.url).catch(() => {});
+          }
+        }
+        if (secView) {
+          try {
+            managed.win.contentView.addChildView(secView);
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+
+    this.layoutActiveTab(windowId);
+    if (!managed.win.isDestroyed()) {
+      managed.win.webContents.send(IPC.SPLIT_VIEW_UPDATED, managed.split);
+    }
+    return managed.split;
+  }
+
+  setSplitRatio(windowId: number, ratio: number): SplitViewState {
+    const managed = this.windows.get(windowId);
+    if (!managed) return { enabled: false, secondaryTabId: null, ratio: 0.5 };
+    managed.split.ratio = Math.min(0.8, Math.max(0.2, ratio));
+    this.layoutActiveTab(windowId);
+    if (!managed.win.isDestroyed()) {
+      managed.win.webContents.send(IPC.SPLIT_VIEW_UPDATED, managed.split);
+    }
+    return managed.split;
   }
 
   getWindow(windowId: number): BrowserWindow | undefined {
@@ -994,20 +1028,33 @@ export class WindowManager {
     const view = managed.views.get(managed.activeTabId);
     if (!tab || !view) return;
 
+    const secView =
+      managed.split.enabled && managed.split.secondaryTabId && managed.split.secondaryTabId !== managed.activeTabId
+        ? managed.views.get(managed.split.secondaryTabId)
+        : undefined;
+
     const hideView = managed.overlayOpen || tab.url.startsWith('masoom://') || tab.readerMode || tab.suspended;
     if (hideView) {
       view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+      if (secView) secView.setBounds({ x: 0, y: 0, width: 0, height: 0 });
       return;
     }
 
     const [width, height] = managed.win.getContentSize();
+    const x = Math.max(0, Math.round(managed.leftOffset));
     const y = Math.max(0, Math.round(managed.topOffset));
-    view.setBounds({
-      x: 0,
-      y,
-      width: Math.max(0, width),
-      height: Math.max(0, height - y)
-    });
+    const availW = Math.max(0, width - x);
+    const availH = Math.max(0, height - y);
+
+    if (secView) {
+      const dividerW = 4;
+      const leftW = Math.max(120, Math.round(availW * managed.split.ratio - dividerW / 2));
+      const rightW = Math.max(120, availW - leftW - dividerW);
+      view.setBounds({ x, y, width: leftW, height: availH });
+      secView.setBounds({ x: x + leftW + dividerW, y, width: rightW, height: availH });
+    } else {
+      view.setBounds({ x, y, width: availW, height: availH });
+    }
   }
 
   private emitTabs(windowId: number): void {
@@ -1035,8 +1082,15 @@ export class WindowManager {
     if (!managed || managed.win.isDestroyed()) return;
     managed.win.webContents.send(
       IPC.TAB_LOAD_ERROR,
-      classifyNetworkError(ref.tabId, -202, error, url, managed.mode === 'tor')
+      classifyNetworkError(ref.tabId, -202, error, url)
     );
+  }
+
+  broadcastRemoteConfig(): void {
+    const status = this.deps.remoteConfigClient.getStatus();
+    for (const m of this.windows.values()) {
+      if (!m.win.isDestroyed()) m.win.webContents.send(IPC.REMOTE_CONFIG_UPDATED, status);
+    }
   }
 
   private async suspendTab(windowId: number, tab: TabInfo): Promise<void> {

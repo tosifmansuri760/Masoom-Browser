@@ -35,11 +35,11 @@ describe('Security Guards & IPC Validation', () => {
     expect(isExternalProtocol('https://example.com')).toBe(false);
   });
 
-  it('classifies Tor and SSL errors cleanly without raw stack traces', () => {
-    const torErr = classifyNetworkError('tab-1', -130, 'ERR_PROXY_CONNECTION_FAILED', 'https://example.com', true);
-    expect(torErr.errorType).toBe('tor');
+  it('classifies proxy and SSL errors cleanly without raw stack traces', () => {
+    const proxyErr = classifyNetworkError('tab-1', -130, 'ERR_PROXY_CONNECTION_FAILED', 'https://example.com');
+    expect(proxyErr.errorType).toBe('proxy');
 
-    const sslErr = classifyNetworkError('tab-1', -202, 'ERR_CERT_AUTHORITY_INVALID', 'https://badssl.com', false);
+    const sslErr = classifyNetworkError('tab-1', -202, 'ERR_CERT_AUTHORITY_INVALID', 'https://badssl.com');
     expect(sslErr.errorType).toBe('ssl');
   });
 });

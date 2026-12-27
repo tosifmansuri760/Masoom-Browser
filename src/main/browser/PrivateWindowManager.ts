@@ -1,10 +1,9 @@
 import type { Session } from 'electron';
 import type { WindowMode } from '../../shared/types';
 
-export function buildPrivatePartitionName(mode: WindowMode, windowId: number, timestamp = Date.now()): string {
-  const prefix = mode === 'tor' ? 'masoom-tor' : 'masoom-private';
+export function buildPrivatePartitionName(_mode: WindowMode, windowId: number, timestamp = Date.now()): string {
   // Never use 'persist:' prefix so Chromium keeps the BrowserContext strictly in-memory
-  return `${prefix}-${windowId}-${timestamp}`;
+  return `masoom-private-${windowId}-${timestamp}`;
 }
 
 export class PrivateWindowManager {

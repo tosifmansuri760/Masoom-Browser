@@ -1,4 +1,4 @@
-import type { BrowserSettings, SearchEngineConfig, SearchEngineId } from './types';
+import type { BrowserSettings, RemoteConfig, SearchEngineConfig, SearchEngineId } from './types';
 
 export const SEARCH_ENGINES: Record<SearchEngineId, SearchEngineConfig> = {
   duckduckgo: {
@@ -29,6 +29,33 @@ export const SEARCH_ENGINES: Record<SearchEngineId, SearchEngineConfig> = {
   }
 };
 
+export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
+  version: 1,
+  updatedAt: 0,
+  themePreset: 'matte-graphite',
+  accentColor: '#9ca3af',
+  newTabMascotEnabled: true,
+  newTabTagline: 'Your friendly private browser',
+  newTabBackground: 'default',
+  announcement: {
+    id: '',
+    enabled: false,
+    message: '',
+    linkUrl: '',
+    linkText: ''
+  },
+  featuredShortcuts: [
+    { title: 'YouTube', url: 'https://www.youtube.com' },
+    { title: 'GitHub', url: 'https://github.com' },
+    { title: 'Discord', url: 'https://discord.com' },
+    { title: 'ChatGPT', url: 'https://chatgpt.com' }
+  ],
+  featureFlags: {
+    splitView: true,
+    vibeMode: true
+  }
+};
+
 export const DEFAULT_SETTINGS: BrowserSettings = {
   general: {
     searchEngine: 'duckduckgo',
@@ -39,17 +66,21 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     language: 'en-US',
     restoreSessionOnStartup: true,
     startupBehavior: 'restore',
-    showBookmarksBar: true,
+    showBookmarksBar: false,
     showHomeButton: true
   },
   appearance: {
-    theme: 'system',
-    accentColor: '#6366f1',
+    theme: 'dark',
+    themePreset: 'matte-graphite',
+    layoutMode: 'sidebar',
+    sidebarCollapsed: false,
+    accentColor: '#9ca3af',
     compactTabs: false,
     newTabBackground: 'default',
     showClock: true,
     showShortcuts: true,
-    showPrivacyStats: true
+    showPrivacyStats: true,
+    showMascot: true
   },
   privacy: {
     httpsFirst: true,
@@ -63,16 +94,10 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     blockThirdPartyCookies: true,
     clearOnClose: true
   },
-  tor: {
-    mode: 'auto',
-    autoConnect: true,
-    socksHost: '127.0.0.1',
-    socksPort: 9050,
-    controlPort: 9051,
-    controlPassword: '',
-    binaryPath: '',
-    useBridges: false,
-    bridges: []
+  telemetry: {
+    enabled: true,
+    allowLiveAdminThemes: true,
+    serverUrl: 'http://localhost:4100'
   },
   adblock: {
     enabled: true,
@@ -106,7 +131,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     restoreTab: 'CmdOrCtrl+Shift+T',
     newWindow: 'CmdOrCtrl+N',
     newPrivateWindow: 'CmdOrCtrl+Shift+N',
-    newTorWindow: 'CmdOrCtrl+Alt+N',
+    commandPalette: 'CmdOrCtrl+K',
     focusOmnibox: 'CmdOrCtrl+L',
     reloadTab: 'CmdOrCtrl+R',
     bookmarkPage: 'CmdOrCtrl+D',

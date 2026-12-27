@@ -125,7 +125,7 @@ async function runPhase7E2E() {
     await win.click('button[title*="Settings"]');
     await win.click('button:has-text("Reset & About Masoom")');
     await win.click('button:has-text("Third-Party Licenses")');
-    await win.waitForSelector('text=Tor Project (Tor Expert Bundle)', { timeout: 10000 });
+    await win.waitForSelector('text=EasyList', { timeout: 10000 });
     console.log('[Phase7 E2E] PASS: Third-Party Licenses viewer verified.');
 
     console.log('ALL PHASE 7 PLAYWRIGHT E2E TESTS PASSED');

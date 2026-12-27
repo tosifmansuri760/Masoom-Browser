@@ -7,10 +7,12 @@ import type {
   DownloadItem,
   ExtensionInfo,
   HistoryItem,
+  LayoutMode,
   PermissionRecord,
   SearchEngineId,
   SystemVersions,
   ThemeMode,
+  ThemePreset,
   WebRtcPolicy
 } from '@shared/types';
 
@@ -28,10 +30,10 @@ interface SettingsPageProps {
 
 const SECTIONS = [
   { id: 'general', label: 'General & Search', keywords: 'startup homepage language default browser search engine' },
-  { id: 'appearance', label: 'Appearance & New Tab', keywords: 'theme dark light accent color clock shortcuts background' },
+  { id: 'appearance', label: 'Appearance & Sidebar', keywords: 'theme dark light matte graphite sidebar layout mascot accent color clock shortcuts' },
   { id: 'privacy', label: 'Privacy & Security', keywords: 'https cookies tracking webrtc fingerprint clear data' },
   { id: 'private', label: 'Private Browsing', keywords: 'incognito private clear close' },
-  { id: 'tor', label: 'Tor Routing', keywords: 'tor onion socks bridges autoconnect controlport' },
+  { id: 'analytics', label: 'Analytics & Live Admin', keywords: 'telemetry analytics ping remote config live theme server' },
   { id: 'adblock', label: 'Ad Blocker & Filters', keywords: 'adblock easylist easyprivacy cosmetic allowlist' },
   { id: 'permissions', label: 'Site Permissions', keywords: 'camera microphone location notifications usb' },
   { id: 'performance', label: 'Performance', keywords: 'memory saver suspension timeout hardware acceleration ram' },
@@ -40,7 +42,7 @@ const SECTIONS = [
   { id: 'downloads', label: 'Downloads', keywords: 'downloads folder save path' },
   { id: 'extensions', label: 'Extensions', keywords: 'extensions developer mode unpacked manifest' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', keywords: 'shortcuts hotkeys keybindings' },
-  { id: 'about', label: 'Reset & About Masoom', keywords: 'about version electron chromium tor updates reset defaults' }
+  { id: 'about', label: 'Reset & About Masoom', keywords: 'about version electron chromium updates reset defaults' }
 ];
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -70,17 +72,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [updateCheckMsg, setUpdateCheckMsg] = useState('');
   const [licensesText, setLicensesText] = useState('');
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [torHost, setTorHost] = useState(settings.tor.socksHost);
-  const [torPort, setTorPort] = useState(String(settings.tor.socksPort));
-  const [torCtrlPort, setTorCtrlPort] = useState(String(settings.tor.controlPort));
-  const [torMode, setTorMode] = useState(settings.tor.mode);
-  const [torBin, setTorBin] = useState(settings.tor.binaryPath);
-  const [torBridges, setTorBridges] = useState((settings.tor.bridges || []).join('\n'));
-  const [torUseBridges, setTorUseBridges] = useState(settings.tor.useBridges);
+  const [serverUrlInput, setServerUrlInput] = useState(settings.telemetry?.serverUrl || 'http://127.0.0.1:4782');
+  const [serverUrlSaved, setServerUrlSaved] = useState(false);
 
   useEffect(() => {
     setCustomRulesText((settings.adblock.customRules || []).join('\n'));
   }, [settings.adblock.customRules]);
+
+  useEffect(() => {
+    setServerUrlInput(settings.telemetry?.serverUrl || 'http://127.0.0.1:4782');
+  }, [settings.telemetry?.serverUrl]);
 
   useEffect(() => {
     if (section === 'history') void window.masoomAPI.getHistory().then(setHistory);
@@ -312,17 +313,45 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         {section === 'appearance' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h2 style={{ marginTop: 0 }}>Appearance &amp; New Tab</h2>
+            <h2 style={{ marginTop: 0 }}>Appearance &amp; Sidebar</h2>
             <label>
-              <div className="muted">Theme</div>
+              <div className="muted">Browser Layout</div>
+              <select
+                value={settings.appearance.layoutMode || 'sidebar'}
+                onChange={(e) => void update({ appearance: { layoutMode: e.target.value as LayoutMode } })}
+                style={{ width: '100%', padding: 8, marginTop: 6, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
+              >
+                <option value="sidebar">Matte Graphite Left Sidebar (Default)</option>
+                <option value="top">Classic Top Tabs &amp; Toolbar</option>
+              </select>
+            </label>
+            <label>
+              <div className="muted">Theme Preset</div>
+              <select
+                value={settings.appearance.themePreset || 'matte-graphite'}
+                onChange={(e) => {
+                  const preset = e.target.value as ThemePreset;
+                  const mode: ThemeMode = preset === 'crisp-light' ? 'light' : 'dark';
+                  void update({ appearance: { themePreset: preset, theme: mode } });
+                }}
+                style={{ width: '100%', padding: 8, marginTop: 6, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
+              >
+                <option value="matte-graphite">Matte Graphite (Default)</option>
+                <option value="crisp-light">Crisp Light</option>
+                <option value="warm-espresso">Warm Espresso</option>
+                <option value="nordic-slate">Nordic Slate</option>
+              </select>
+            </label>
+            <label>
+              <div className="muted">Color Mode</div>
               <select
                 value={settings.appearance.theme}
                 onChange={(e) => void update({ appearance: { theme: e.target.value as ThemeMode } })}
                 style={{ width: '100%', padding: 8, marginTop: 6, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
               >
-                <option value="system">System (Automatic OS Detection)</option>
                 <option value="dark">Dark Mode</option>
                 <option value="light">Light Mode</option>
+                <option value="system">System (Automatic OS Detection)</option>
               </select>
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -341,6 +370,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 placeholder="default or https://..."
                 style={{ width: '100%', padding: 8, marginTop: 6, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
               />
+            </label>
+            <label style={{ display: 'flex', gap: 10 }}>
+              <input
+                type="checkbox"
+                checked={settings.appearance.showMascot ?? true}
+                onChange={(e) => void update({ appearance: { showMascot: e.target.checked } })}
+              />
+              Show Explorer Mascot illustration on New Tab page
             </label>
             <label style={{ display: 'flex', gap: 10 }}>
               <input
@@ -433,7 +470,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 checked={settings.privateMode.blockThirdPartyCookies}
                 onChange={(e) => void update({ privateMode: { blockThirdPartyCookies: e.target.checked } })}
               />
-              Block all third-party cookies in Private &amp; Tor windows
+              Block all third-party cookies in Private windows
             </label>
             <label style={{ display: 'flex', gap: 10 }}>
               <input
@@ -446,108 +483,57 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         )}
 
-        {section === 'tor' && (
+        {section === 'analytics' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h2 style={{ marginTop: 0 }}>Tor Network Settings</h2>
-            <div className="card" style={{ borderColor: 'var(--accent)' }}>
-              <strong>Privacy Notice:</strong> Tor reduces network traceability and hides your IP address from sites,
-              but slows browsing and does not protect against account logins, behavioral tracking, or advanced fingerprinting.
+            <h2 style={{ marginTop: 0 }}>Analytics &amp; Live Admin Sync</h2>
+            <div className="card">
+              <strong>Privacy Disclosure:</strong> When enabled, Masoom sends only a random anonymous{' '}
+              <code>installId</code>, app version, and OS platform to calculate total installs, DAU, and online users.
+              Masoom never collects browsing history, visited URLs, search queries, or personal data.
             </div>
             <label style={{ display: 'flex', gap: 10 }}>
               <input
                 type="checkbox"
-                checked={settings.tor.autoConnect}
-                onChange={(e) => void update({ tor: { autoConnect: e.target.checked } })}
+                checked={settings.telemetry?.enabled ?? true}
+                onChange={(e) => void update({ telemetry: { enabled: e.target.checked } })}
               />
-              Auto-connect Tor when opening a Private Window with Tor
-            </label>
-            <label>
-              <div className="muted">Tor Client Mode</div>
-              <select
-                value={torMode}
-                onChange={(e) => setTorMode(e.target.value as 'auto' | 'bundled' | 'external')}
-                style={{ width: '100%', padding: 8, marginTop: 6, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
-              >
-                <option value="auto">Auto (running SOCKS5 or bundled/system Tor)</option>
-                <option value="bundled">Bundled Tor Expert Binary</option>
-                <option value="external">External Tor Client</option>
-              </select>
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-              <label>
-                <div className="muted">SOCKS5 Host</div>
-                <input value={torHost} onChange={(e) => setTorHost(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }} />
-              </label>
-              <label>
-                <div className="muted">SOCKS5 Port</div>
-                <input value={torPort} onChange={(e) => setTorPort(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }} />
-              </label>
-              <label>
-                <div className="muted">ControlPort</div>
-                <input value={torCtrlPort} onChange={(e) => setTorCtrlPort(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }} />
-              </label>
-            </div>
-            <label>
-              <div className="muted">Custom Tor Binary Path (optional)</div>
-              <input value={torBin} onChange={(e) => setTorBin(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }} />
+              Send anonymous usage heartbeat (install ID, version, OS only)
             </label>
             <label style={{ display: 'flex', gap: 10 }}>
-              <input type="checkbox" checked={torUseBridges} onChange={(e) => setTorUseBridges(e.target.checked)} />
-              Use Tor Bridges
+              <input
+                type="checkbox"
+                checked={settings.telemetry?.allowLiveAdminThemes ?? true}
+                onChange={(e) => void update({ telemetry: { allowLiveAdminThemes: e.target.checked } })}
+              />
+              Allow Live Admin Themes, New Tab artwork &amp; announcement updates
             </label>
-            {torUseBridges && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    className="btn-secondary"
-                    onClick={() =>
-                      setTorBridges((prev) =>
-                        prev ? `${prev}\nobfs4 192.95.36.142:443 CDF2E852BF539B82BD10E27E9115A31734E378C2` : 'obfs4 192.95.36.142:443 CDF2E852BF539B82BD10E27E9115A31734E378C2'
-                      )
-                    }
-                  >
-                    + Built-in obfs4
-                  </button>
-                  <button
-                    className="btn-secondary"
-                    onClick={() =>
-                      setTorBridges((prev) =>
-                        prev ? `${prev}\nsnowflake 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72` : 'snowflake 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72'
-                      )
-                    }
-                  >
-                    + Built-in snowflake
-                  </button>
-                </div>
-                <textarea
-                  rows={4}
-                  value={torBridges}
-                  onChange={(e) => setTorBridges(e.target.value)}
-                  placeholder="One bridge line per line (e.g. obfs4 ... or snowflake ...)..."
-                  style={{ width: '100%', padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
+            <label>
+              <div className="muted">Masoom Admin / Analytics Server URL</div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                <input
+                  value={serverUrlInput}
+                  onChange={(e) => {
+                    setServerUrlInput(e.target.value);
+                    setServerUrlSaved(false);
+                  }}
+                  placeholder="http://127.0.0.1:4782"
+                  style={{ flex: 1, padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
                 />
-              </div>
-            )}
-            <div>
-              <button
-                className="btn-primary"
-                onClick={() =>
-                  void update({
-                    tor: {
-                      mode: torMode,
-                      socksHost: torHost.trim() || '127.0.0.1',
-                      socksPort: Number(torPort) || 9050,
-                      controlPort: Number(torCtrlPort) || 9051,
-                      binaryPath: torBin.trim(),
-                      useBridges: torUseBridges,
-                      bridges: torBridges.split('\n').map((s) => s.trim()).filter(Boolean)
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    const trimmed = serverUrlInput.trim();
+                    if (/^https?:\/\//i.test(trimmed)) {
+                      void update({ telemetry: { serverUrl: trimmed } });
+                      setServerUrlSaved(true);
                     }
-                  })
-                }
-              >
-                Save Tor Configuration
-              </button>
-            </div>
+                  }}
+                >
+                  Save URL
+                </button>
+              </div>
+              {serverUrlSaved && <div style={{ color: 'var(--accent)', fontSize: 12, marginTop: 4 }}>Server URL updated.</div>}
+            </label>
           </div>
         )}
 
@@ -929,7 +915,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="card" style={{ display: 'grid', gap: 6 }}>
               <div><strong>Masoom Browser v{versions?.app || '2.0.0'}</strong></div>
               <div className="muted" style={{ fontSize: 12.5 }}>
-                Electron {versions?.electron || '—'} · Chromium {versions?.chrome || '—'} · Node {versions?.node || '—'} · Tor: {versions?.tor || 'Auto'}
+                Electron {versions?.electron || '—'} · Chromium {versions?.chrome || '—'} · Node {versions?.node || '—'}
               </div>
               <p className="muted" style={{ margin: '6px 0 0' }}>
                 Built on the open-source Chromium engine via Electron, React, TypeScript, SQLite, and @ghostery/adblocker-electron.
@@ -983,7 +969,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <div className="card" style={{ borderColor: 'var(--danger)', display: 'grid', gap: 10 }}>
                 <strong>Confirm Reset to Defaults</strong>
                 <span className="muted" style={{ fontSize: 13 }}>
-                  This will restore all General, Appearance, Privacy, Tor, Ad Blocker, and Performance settings to their defaults.
+                  This will restore all General, Appearance, Privacy, Ad Blocker, and Performance settings to their defaults.
                 </span>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-secondary" onClick={() => setResetModalOpen(false)}>

@@ -191,8 +191,6 @@ export class AdBlockEngine {
   attachToSession(
     ses: Session,
     options: {
-      isTorSession: boolean;
-      isTorBlocked: (url: string) => boolean;
       getPageUrl: (wcId: number) => string;
       onBeforeTopLevel?: (details: Electron.OnBeforeRequestListenerDetails) => { cancel?: boolean; redirectURL?: string } | null;
       onBlocked: (wcId: number, counter: TabBlockCounter) => void;
@@ -201,12 +199,6 @@ export class AdBlockEngine {
     ses.webRequest.onBeforeRequest(
       { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
       (details, callback) => {
-        // 1. Fail-closed Tor enforcement (covers http, https, ws, wss)
-        if (options.isTorSession && options.isTorBlocked(details.url)) {
-          callback({ cancel: true });
-          return;
-        }
-
         if (details.url.startsWith('ws://') || details.url.startsWith('wss://')) {
           callback({ cancel: false });
           return;

@@ -38,6 +38,10 @@ export const IPC = {
   TAB_LOAD_ERROR: 'tab:load-error',
   TAB_READER_DATA: 'tab:reader-data',
   TAB_UNRESPONSIVE: 'tab:unresponsive',
+  TAB_SET_SPACE: 'tab:set-space',
+  SPLIT_VIEW_TOGGLE: 'split:toggle',
+  SPLIT_VIEW_SET_RATIO: 'split:set-ratio',
+  SPLIT_VIEW_UPDATED: 'split:updated',
 
   // New Tab Shortcuts (SQLite persisted)
   SHORTCUTS_GET: 'shortcuts:get',
@@ -48,12 +52,9 @@ export const IPC = {
   // Omnibox & Suggestions
   OMNIBOX_SUGGEST: 'omnibox:suggest',
 
-  // Tor
-  TOR_CONNECT: 'tor:connect',
-  TOR_DISCONNECT: 'tor:disconnect',
-  TOR_NEW_IDENTITY: 'tor:new-identity',
-  TOR_GET_STATE: 'tor:get-state',
-  TOR_STATE: 'tor:state',
+  // Remote Config & Telemetry
+  REMOTE_CONFIG_GET: 'remote:get-config',
+  REMOTE_CONFIG_UPDATED: 'remote:config-updated',
 
   // Adblocker & Element Picker
   ADBLOCK_GET_STATS: 'adblock:get-stats',

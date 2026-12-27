@@ -25,12 +25,6 @@ protocols:
       - https
 
 extraResources:
-  - from: resources/tor/${os}
-    to: tor/${os}
-    filter:
-      - "**/*"
-  - from: resources/tor/LICENSE-TOR.txt
-    to: tor/LICENSE-TOR.txt
   - from: resources/filter-lists
     to: filter-lists
     filter:

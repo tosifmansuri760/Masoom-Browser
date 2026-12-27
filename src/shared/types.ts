@@ -1,8 +1,14 @@
-export type WindowMode = 'normal' | 'private' | 'tor';
+export type WindowMode = 'normal' | 'private';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-export type TorStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+export type ThemePreset = 'matte-graphite' | 'crisp-light' | 'warm-espresso' | 'nordic-slate';
+
+export type LayoutMode = 'sidebar' | 'top';
+
+export type SpaceId = 'personal' | 'work' | 'fun';
+
+export type VibeSoundMode = 'off' | 'rain' | 'lofi' | 'whitenoise';
 
 export type SearchEngineId = 'duckduckgo' | 'startpage' | 'brave' | 'google' | 'custom';
 
@@ -35,6 +41,33 @@ export interface SearchEngineConfig {
   suggestUrl?: string;
 }
 
+export interface RemoteShortcut {
+  title: string;
+  url: string;
+}
+
+export interface RemoteConfig {
+  version: number;
+  updatedAt: number;
+  themePreset: ThemePreset;
+  accentColor: string;
+  newTabMascotEnabled: boolean;
+  newTabTagline: string;
+  newTabBackground: string;
+  announcement: {
+    id: string;
+    enabled: boolean;
+    message: string;
+    linkUrl?: string;
+    linkText?: string;
+  };
+  featuredShortcuts: RemoteShortcut[];
+  featureFlags: {
+    splitView: boolean;
+    vibeMode: boolean;
+  };
+}
+
 export interface BrowserSettings {
   general: {
     searchEngine: SearchEngineId;
@@ -50,12 +83,16 @@ export interface BrowserSettings {
   };
   appearance: {
     theme: ThemeMode;
+    themePreset: ThemePreset;
+    layoutMode: LayoutMode;
+    sidebarCollapsed: boolean;
     accentColor: string;
     compactTabs: boolean;
     newTabBackground: string;
     showClock: boolean;
     showShortcuts: boolean;
     showPrivacyStats: boolean;
+    showMascot: boolean;
   };
   privacy: {
     httpsFirst: boolean;
@@ -69,16 +106,10 @@ export interface BrowserSettings {
     blockThirdPartyCookies: boolean;
     clearOnClose: boolean;
   };
-  tor: {
-    mode: 'auto' | 'bundled' | 'external';
-    autoConnect: boolean;
-    socksHost: string;
-    socksPort: number;
-    controlPort: number;
-    controlPassword: string;
-    binaryPath: string;
-    useBridges: boolean;
-    bridges: string[];
+  telemetry: {
+    enabled: boolean;
+    allowLiveAdminThemes: boolean;
+    serverUrl: string;
   };
   adblock: {
     enabled: boolean;
@@ -128,6 +159,19 @@ export interface TabInfo {
   isHttps: boolean;
   insecureWarning: boolean;
   lastActiveAt: number;
+  spaceId: SpaceId;
+}
+
+export interface SplitViewState {
+  enabled: boolean;
+  secondaryTabId: string | null;
+  ratio: number;
+}
+
+export interface RemoteConfigStatus {
+  connected: boolean;
+  lastSyncedAt: number;
+  config: RemoteConfig;
 }
 
 export interface NewTabShortcut {
@@ -227,18 +271,6 @@ export interface SystemVersions {
   electron: string;
   chrome: string;
   node: string;
-  tor: string;
-}
-
-export interface TorState {
-  status: TorStatus;
-  bootstrapProgress: number;
-  message: string;
-  socksHost: string;
-  socksPort: number;
-  controlPort: number;
-  circuitId: number;
-  usingBundledBinary: boolean;
 }
 
 export interface AdblockStats {
@@ -262,7 +294,7 @@ export interface CosmeticRuleRecord {
 export interface ErrorPageInfo {
   tabId: string;
   errorCode: number;
-  errorType: 'offline' | 'dns' | 'invalid_url' | 'ssl' | 'timeout' | 'tor' | 'proxy' | 'crashed' | 'http_warning' | 'unknown';
+  errorType: 'offline' | 'dns' | 'invalid_url' | 'ssl' | 'timeout' | 'proxy' | 'crashed' | 'http_warning' | 'unknown';
   description: string;
   url: string;
 }

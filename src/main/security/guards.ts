@@ -45,16 +45,15 @@ export function classifyNetworkError(
   tabId: string,
   errorCode: number,
   errorDescription: string,
-  url: string,
-  isTorMode: boolean
+  url: string
 ): ErrorPageInfo {
   const desc = errorDescription || '';
-  if (isTorMode && (errorCode === -130 || errorCode === -120 || desc.includes('PROXY'))) {
+  if (errorCode === -130 || errorCode === -120 || desc.includes('PROXY')) {
     return {
       tabId,
       errorCode,
-      errorType: 'tor',
-      description: 'Tor circuit is unavailable. Masoom blocked this request to prevent leaking your IP address.',
+      errorType: 'proxy',
+      description: 'The proxy connection failed or was refused.',
       url
     };
   }

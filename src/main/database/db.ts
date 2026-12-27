@@ -1,9 +1,10 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { runMigrations } from './migrations';
-import { DEFAULT_SETTINGS } from '../../shared/constants';
-import type { BrowserSettings, CosmeticRuleRecord, NewTabShortcut } from '../../shared/types';
+import { DEFAULT_REMOTE_CONFIG, DEFAULT_SETTINGS } from '../../shared/constants';
+import type { BrowserSettings, CosmeticRuleRecord, NewTabShortcut, RemoteConfig } from '../../shared/types';
 
 function deepMerge<T extends Record<string, unknown>>(target: T, source: Record<string, unknown>): T {
   const out: Record<string, unknown> = { ...target };
@@ -216,6 +217,44 @@ export class MasoomDatabase {
   removeShortcut(id: number): NewTabShortcut[] {
     this.db.prepare('DELETE FROM newtab_shortcuts WHERE id = ?').run(id);
     return this.getShortcuts();
+  }
+
+  getOrCreateInstallId(): string {
+    const row = this.db.prepare('SELECT install_id FROM telemetry_meta WHERE id = 1').get() as
+      | { install_id: string }
+      | undefined;
+    if (row?.install_id) return row.install_id;
+    const installId = crypto.randomUUID();
+    this.db
+      .prepare('INSERT INTO telemetry_meta (id, install_id, created_at) VALUES (1, ?, ?)')
+      .run(installId, Date.now());
+    return installId;
+  }
+
+  getRemoteConfigCache(): RemoteConfig {
+    const row = this.db.prepare('SELECT config_json FROM remote_config_cache WHERE id = 1').get() as
+      | { config_json: string }
+      | undefined;
+    if (!row) return structuredClone(DEFAULT_REMOTE_CONFIG);
+    try {
+      const parsed = JSON.parse(row.config_json) as Partial<RemoteConfig>;
+      return deepMerge(
+        structuredClone(DEFAULT_REMOTE_CONFIG) as unknown as Record<string, unknown>,
+        parsed as unknown as Record<string, unknown>
+      ) as unknown as RemoteConfig;
+    } catch {
+      return structuredClone(DEFAULT_REMOTE_CONFIG);
+    }
+  }
+
+  saveRemoteConfigCache(config: RemoteConfig): void {
+    this.db
+      .prepare(
+        `INSERT INTO remote_config_cache (id, config_json, updated_at)
+         VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at`
+      )
+      .run(JSON.stringify(config), Date.now());
   }
 
   close(): void {

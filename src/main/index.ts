@@ -27,19 +27,23 @@ import {
   ShortcutAddSchema,
   ShortcutIdSchema,
   ShortcutUpdateSchema,
+  SplitViewRatioSchema,
+  SplitViewToggleSchema,
   TabActionSchema,
   TabFindSchema,
   TabNavigateSchema,
   TabNewSchema,
   TabReorderSchema,
+  TabSpaceSchema,
   TabSwitchIndexSchema,
   TabSwitchRelativeSchema,
   TabZoomSchema,
-  TorSettingsSchema,
+  TelemetrySettingsSchema,
   WindowIdSchema,
   WindowMetricsSchema
 } from '../shared/schemas';
 import { AdBlockEngine } from './adblock/AdBlockEngine';
+import { TelemetryClient } from './analytics/TelemetryClient';
 import { CosmeticInjector } from './adblock/CosmeticInjector';
 import { BookmarksManager } from './bookmarks/bookmarks-manager';
 import { PrivateWindowManager } from './browser/PrivateWindowManager';
@@ -51,11 +55,10 @@ import { HistoryManager } from './history/history-manager';
 import { shouldDisableHardwareAcceleration } from './performance/PerformanceManager';
 import { PermissionManager } from './privacy/PermissionManager';
 import { RequestHardener } from './privacy/RequestHardener';
+import { RemoteConfigClient } from './remote/RemoteConfigClient';
 import { validatePayload } from './security/guards';
 import { SessionManager } from './tabs/SessionManager';
 import { TabManager } from './tabs/TabManager';
-import { TorProcessManager } from './tor/TorProcessManager';
-import { TorSessionGuard } from './tor/TorSessionGuard';
 
 if (process.env.MASOOM_USER_DATA) {
   app.setPath('userData', process.env.MASOOM_USER_DATA);
@@ -69,7 +72,8 @@ if (shouldDisableHardwareAcceleration(app.getPath('userData'))) {
 
 let database: MasoomDatabase;
 let windowManager: WindowManager;
-let torManager: TorProcessManager;
+let telemetryClient: TelemetryClient;
+let remoteConfigClient: RemoteConfigClient;
 let sessionManager: SessionManager;
 let adBlockEngine: AdBlockEngine;
 
@@ -79,8 +83,8 @@ function bootstrap(): void {
 
   const permissionManager = new PermissionManager(database);
   const requestHardener = new RequestHardener();
-  torManager = new TorProcessManager(() => database.getSettings());
-  const torSessionGuard = new TorSessionGuard();
+  telemetryClient = new TelemetryClient(database, app.getVersion(), () => database.getSettings());
+  remoteConfigClient = new RemoteConfigClient(database, () => database.getSettings());
   const privateWindowManager = new PrivateWindowManager();
   adBlockEngine = new AdBlockEngine(database, () => database.getSettings());
   adBlockEngine.initSync();
@@ -101,8 +105,7 @@ function bootstrap(): void {
     database,
     permissionManager,
     requestHardener,
-    torManager,
-    torSessionGuard,
+    remoteConfigClient,
     privateWindowManager,
     adBlockEngine,
     cosmeticInjector,
@@ -118,7 +121,8 @@ function bootstrap(): void {
   registerIpcHandlers({
     database,
     permissionManager,
-    torManager,
+    telemetryClient,
+    remoteConfigClient,
     adBlockEngine,
     cosmeticInjector,
     bookmarksManager,
@@ -128,6 +132,8 @@ function bootstrap(): void {
     windowManager
   });
 
+  telemetryClient.start();
+  remoteConfigClient.start();
   windowManager.initNormalSession();
   void windowManager.createWindow('normal');
 }
@@ -135,7 +141,8 @@ function bootstrap(): void {
 function registerIpcHandlers(ctx: {
   database: MasoomDatabase;
   permissionManager: PermissionManager;
-  torManager: TorProcessManager;
+  telemetryClient: TelemetryClient;
+  remoteConfigClient: RemoteConfigClient;
   adBlockEngine: AdBlockEngine;
   cosmeticInjector: CosmeticInjector;
   bookmarksManager: BookmarksManager;
@@ -174,8 +181,8 @@ function registerIpcHandlers(ctx: {
   });
 
   ipcMain.handle(IPC.WINDOW_CHROME_METRICS, (_e, raw) => {
-    const { windowId, topOffset, overlayOpen } = validatePayload(WindowMetricsSchema, raw);
-    ctx.windowManager.setChromeMetrics(windowId, topOffset, overlayOpen);
+    const { windowId, topOffset, leftOffset, overlayOpen } = validatePayload(WindowMetricsSchema, raw);
+    ctx.windowManager.setChromeMetrics(windowId, topOffset, leftOffset ?? 0, overlayOpen);
   });
 
   ipcMain.handle(IPC.WINDOW_SET_DEFAULT_BROWSER, () => {
@@ -184,8 +191,8 @@ function registerIpcHandlers(ctx: {
 
   // Tabs
   ipcMain.handle(IPC.TAB_NEW, (_e, raw) => {
-    const { windowId, url } = validatePayload(TabNewSchema, raw);
-    return ctx.windowManager.createTab(windowId, url);
+    const { windowId, url, spaceId } = validatePayload(TabNewSchema, raw);
+    return ctx.windowManager.createTab(windowId, url, { spaceId });
   });
   ipcMain.handle(IPC.TAB_CLOSE, (_e, raw) => {
     const { windowId, tabId } = validatePayload(TabActionSchema, raw);
@@ -287,14 +294,22 @@ function registerIpcHandlers(ctx: {
     return [...openTabs, ...bms, ...hist];
   });
 
-  // Tor
-  ipcMain.handle(IPC.TOR_CONNECT, () => ctx.torManager.start());
-  ipcMain.handle(IPC.TOR_DISCONNECT, () => ctx.torManager.stop());
-  ipcMain.handle(IPC.TOR_NEW_IDENTITY, async () => {
-    await ctx.windowManager.resetTorIdentitySessions();
-    return ctx.torManager.newIdentity();
+  // Spaces & Split View
+  ipcMain.handle(IPC.TAB_SET_SPACE, (_e, raw) => {
+    const { windowId, tabId, spaceId } = validatePayload(TabSpaceSchema, raw);
+    ctx.windowManager.setTabSpace(windowId, tabId, spaceId);
   });
-  ipcMain.handle(IPC.TOR_GET_STATE, () => ctx.torManager.getState());
+  ipcMain.handle(IPC.SPLIT_VIEW_TOGGLE, (_e, raw) => {
+    const { windowId, secondaryTabId } = validatePayload(SplitViewToggleSchema, raw);
+    return ctx.windowManager.toggleSplitView(windowId, secondaryTabId);
+  });
+  ipcMain.handle(IPC.SPLIT_VIEW_SET_RATIO, (_e, raw) => {
+    const { windowId, ratio } = validatePayload(SplitViewRatioSchema, raw);
+    return ctx.windowManager.setSplitRatio(windowId, ratio);
+  });
+
+  // Remote Config
+  ipcMain.handle(IPC.REMOTE_CONFIG_GET, () => ctx.remoteConfigClient.getStatus());
 
   // Adblock & Cosmetic Rules
   ipcMain.handle(IPC.ADBLOCK_GET_STATS, (_e, raw) => {
@@ -331,8 +346,9 @@ function registerIpcHandlers(ctx: {
   ipcMain.handle(IPC.SETTINGS_GET, () => ctx.database.getSettings());
   ipcMain.handle(IPC.SETTINGS_UPDATE, (_e, raw) => {
     const partial = validatePayload(PartialSettingsSchema, raw);
-    if (partial.tor !== undefined) {
-      validatePayload(TorSettingsSchema, partial.tor);
+    const prevServerUrl = ctx.database.getSettings().telemetry.serverUrl;
+    if (partial.telemetry !== undefined) {
+      validatePayload(TelemetrySettingsSchema, partial.telemetry);
     }
     if (partial.general !== undefined) {
       validatePayload(GeneralSettingsSchema, partial.general);
@@ -344,6 +360,10 @@ function registerIpcHandlers(ctx: {
       validatePayload(DownloadsSettingsSchema, partial.downloads);
     }
     const updated = ctx.database.updateSettings(partial);
+    if (updated.telemetry.serverUrl !== prevServerUrl) {
+      ctx.remoteConfigClient.restart();
+      void ctx.telemetryClient.sendPing();
+    }
     ctx.adBlockEngine.rebuildEngine();
     ctx.windowManager.broadcastSettings();
     return updated;
@@ -523,8 +543,7 @@ function registerIpcHandlers(ctx: {
     app: app.getVersion(),
     electron: process.versions.electron,
     chrome: process.versions.chrome,
-    node: process.versions.node,
-    tor: ctx.torManager.getState().usingBundledBinary ? 'Bundled Tor Expert' : 'External / Auto'
+    node: process.versions.node
   }));
 
   ipcMain.handle(IPC.SYSTEM_GET_LICENSES, async () => {
@@ -558,12 +577,14 @@ app.on('before-quit', () => {
   sessionManager?.flush();
   windowManager?.dispose();
   adBlockEngine?.dispose();
-  void torManager?.stop();
+  telemetryClient?.stop();
+  remoteConfigClient?.stop();
   database?.close();
 });
 
 app.on('will-quit', () => {
-  void torManager?.stop();
+  telemetryClient?.stop();
+  remoteConfigClient?.stop();
 });
 
 app.on('window-all-closed', () => {

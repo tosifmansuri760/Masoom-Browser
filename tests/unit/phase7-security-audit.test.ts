@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isExternalProtocol, isSafeNavigationUrl } from '../../src/main/security/guards';
-import { CustomSearchEngineSchema, TabNavigateSchema, TorBridgeLineSchema } from '../../src/shared/schemas';
+import { CustomSearchEngineSchema, TabNavigateSchema } from '../../src/shared/schemas';
 
 describe('Phase 7 Security, CSP & Licensing Audit', () => {
   it('enforces safe navigation URLs and external protocol detection', () => {
@@ -19,7 +19,6 @@ describe('Phase 7 Security, CSP & Licensing Audit', () => {
 
   it('rejects oversized or injected IPC payloads via Zod', () => {
     expect(TabNavigateSchema.safeParse({ windowId: 1, input: 'a'.repeat(4097) }).success).toBe(false);
-    expect(TorBridgeLineSchema.safeParse('obfs4 1.2.3.4:443 ABC\r\nSocksPort 0').success).toBe(false);
     expect(
       CustomSearchEngineSchema.safeParse({
         id: 'x',
@@ -41,7 +40,7 @@ describe('Phase 7 Security, CSP & Licensing Audit', () => {
     const licenses = fs.readFileSync(path.resolve('THIRD_PARTY_LICENSES.md'), 'utf8');
     expect(licenses).toContain('Electron');
     expect(licenses).toContain('Chromium');
-    expect(licenses).toContain('Tor Project');
+    expect(licenses).not.toContain('Tor Project');
     expect(licenses).toContain('EasyList');
 
     const builderYml = fs.readFileSync(path.resolve('electron-builder.yml'), 'utf8');

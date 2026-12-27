@@ -4,19 +4,21 @@ export const WindowIdSchema = z.number().int().positive();
 export const TabIdSchema = z.string().min(1).max(64);
 
 export const NewWindowSchema = z.object({
-  mode: z.enum(['normal', 'private', 'tor']),
+  mode: z.enum(['normal', 'private']),
   initialUrl: z.string().max(4096).optional()
 });
 
 export const WindowMetricsSchema = z.object({
   windowId: WindowIdSchema,
   topOffset: z.number().min(0).max(600),
+  leftOffset: z.number().min(0).max(600).default(0),
   overlayOpen: z.boolean()
 });
 
 export const TabNewSchema = z.object({
   windowId: WindowIdSchema,
-  url: z.string().max(4096).optional()
+  url: z.string().max(4096).optional(),
+  spaceId: z.enum(['personal', 'work', 'fun']).optional()
 });
 
 export const TabActionSchema = z.object({
@@ -144,25 +146,30 @@ export const ShortcutUpdateSchema = z.object({
 
 export const ShortcutIdSchema = z.number().int().positive();
 
-export const TorBridgeLineSchema = z
-  .string()
-  .min(4)
-  .max(512)
-  .refine((val) => !/[\r\n\0]/.test(val), 'Bridge line must not contain newlines or control characters')
-  .refine(
-    (val) => /^(obfs4|snowflake|webtunnel|meek_lite)\s+\S+/i.test(val.trim()) || /^\d{1,3}(\.\d{1,3}){3}:\d+/.test(val.trim()),
-    'Bridge line must start with a valid transport (obfs4, snowflake, webtunnel, meek_lite) or IP:port'
-  );
+export const TabSpaceSchema = z.object({
+  windowId: WindowIdSchema,
+  tabId: TabIdSchema,
+  spaceId: z.enum(['personal', 'work', 'fun'])
+});
 
-export const TorSettingsSchema = z.object({
-  mode: z.enum(['auto', 'bundled', 'external']).optional(),
-  socksHost: z.string().min(1).max(255).refine((v) => !/[\r\n\s]/.test(v), 'Invalid SOCKS host').optional(),
-  socksPort: z.number().int().min(1024).max(65535).optional(),
-  controlPort: z.number().int().min(1024).max(65535).optional(),
-  controlPassword: z.string().max(256).refine((v) => !/[\r\n]/.test(v)).optional(),
-  binaryPath: z.string().max(1024).refine((v) => !/[\r\n]/.test(v)).optional(),
-  useBridges: z.boolean().optional(),
-  bridges: z.array(TorBridgeLineSchema).max(50).optional()
+export const SplitViewToggleSchema = z.object({
+  windowId: WindowIdSchema,
+  secondaryTabId: TabIdSchema.nullable().optional()
+});
+
+export const SplitViewRatioSchema = z.object({
+  windowId: WindowIdSchema,
+  ratio: z.number().min(0.2).max(0.8)
+});
+
+export const TelemetrySettingsSchema = z.object({
+  enabled: z.boolean().optional(),
+  allowLiveAdminThemes: z.boolean().optional(),
+  serverUrl: z
+    .string()
+    .max(512)
+    .refine((v) => !v || /^https?:\/\//i.test(v.trim()), 'Server URL must start with http:// or https://')
+    .optional()
 });
 
 export const CustomSearchEngineSchema = z.object({

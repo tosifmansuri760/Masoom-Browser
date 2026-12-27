@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { ThemeMode, WindowMode } from '@shared/types';
+import type { ThemeMode, ThemePreset, WindowMode } from '@shared/types';
 
 interface ThemeContextValue {
   theme: ThemeMode;
+  preset: ThemePreset;
   resolvedTheme: 'light' | 'dark';
   accentColor: string;
   setTheme: (mode: ThemeMode) => Promise<void>;
@@ -10,9 +11,10 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: 'system',
+  theme: 'dark',
+  preset: 'matte-graphite',
   resolvedTheme: 'dark',
-  accentColor: '#6366f1',
+  accentColor: '#9ca3af',
   setTheme: async () => {},
   setAccentColor: async () => {}
 });
@@ -21,10 +23,11 @@ export const useTheme = (): ThemeContextValue => useContext(ThemeContext);
 
 export const ThemeProvider: React.FC<{
   theme: ThemeMode;
+  preset: ThemePreset;
   accentColor: string;
   windowMode: WindowMode;
   children: React.ReactNode;
-}> = ({ theme, accentColor, windowMode, children }) => {
+}> = ({ theme, preset, accentColor, windowMode, children }) => {
   const [osDark, setOsDark] = useState<boolean>(() =>
     window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true
   );
@@ -38,19 +41,41 @@ export const ThemeProvider: React.FC<{
   }, []);
 
   const resolvedTheme: 'light' | 'dark' =
-    windowMode !== 'normal' ? 'dark' : theme === 'system' ? (osDark ? 'dark' : 'light') : theme;
+    windowMode !== 'normal'
+      ? 'dark'
+      : preset === 'crisp-light'
+        ? 'light'
+        : theme === 'system'
+          ? osDark
+            ? 'dark'
+            : 'light'
+          : theme;
+
+  const effectivePreset: ThemePreset =
+    windowMode !== 'normal'
+      ? 'matte-graphite'
+      : resolvedTheme === 'light'
+        ? 'crisp-light'
+        : preset === 'crisp-light'
+          ? 'matte-graphite'
+          : preset || 'matte-graphite';
 
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
+    root.dataset.preset = effectivePreset;
     root.dataset.windowMode = windowMode;
-    const effectiveAccent =
-      windowMode === 'tor' ? '#a855f7' : windowMode === 'private' ? '#8b5cf6' : accentColor || '#6366f1';
+    const effectiveAccent = windowMode === 'private' ? '#8b5cf6' : accentColor || '#9ca3af';
     root.style.setProperty('--accent', effectiveAccent);
-  }, [resolvedTheme, windowMode, accentColor]);
+  }, [resolvedTheme, effectivePreset, windowMode, accentColor]);
 
   const setTheme = async (next: ThemeMode) => {
-    await window.masoomAPI.updateSettings({ appearance: { theme: next } });
+    await window.masoomAPI.updateSettings({
+      appearance: {
+        theme: next,
+        themePreset: next === 'light' ? 'crisp-light' : 'matte-graphite'
+      }
+    });
   };
 
   const setAccentColor = async (color: string) => {
@@ -58,7 +83,7 @@ export const ThemeProvider: React.FC<{
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, resolvedTheme, accentColor, setTheme, setAccentColor }}>
+    <ThemeContext.Provider value={{ theme, preset: effectivePreset, resolvedTheme, accentColor, setTheme, setAccentColor }}>
       {children}
     </ThemeContext.Provider>
   );

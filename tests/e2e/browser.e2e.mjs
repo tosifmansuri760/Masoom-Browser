@@ -21,34 +21,25 @@ async function runE2E() {
     mainWin.on('pageerror', (err) => console.error('[RENDERER PAGEERROR]', err));
     await mainWin.waitForLoadState('domcontentloaded');
     await mainWin.waitForSelector('text=Masoom');
-    await mainWin.waitForSelector('text=Zero-telemetry Chromium browser');
+    await mainWin.waitForSelector('text=Your friendly private browser');
     console.log('[E2E] PASS: Main window and masoom://newtab rendered.');
 
     // Open Settings panel
-    await mainWin.click('button[title="Masoom Settings"]');
+    await mainWin.click('button[title*="Settings"]');
     await mainWin.waitForSelector('text=MASOOM CONTROL CENTER');
-    await mainWin.click('button:has-text("Tor Routing")');
-    await mainWin.waitForSelector('text=Tor Network Settings');
+    await mainWin.click('button:has-text("Analytics & Live Admin")');
+    await mainWin.waitForSelector('text=Analytics & Live Admin Sync');
     await mainWin.click('button:has-text("Return to Tab")');
     console.log('[E2E] PASS: Central Settings Control Center verified.');
 
     // Open Private Window
     const privWinPromise = app.waitForEvent('window');
-    await mainWin.click('button[title="Open New Private Window"]');
+    await mainWin.click('button[title*="Private Window"]');
     const privWin = await privWinPromise;
     await privWin.waitForLoadState('domcontentloaded');
     await privWin.waitForSelector('text=PRIVATE');
     await privWin.waitForSelector('text=Private Window');
     console.log('[E2E] PASS: Private Window isolated UI verified.');
-
-    // Open Private Window with Tor
-    const torWinPromise = app.waitForEvent('window');
-    await mainWin.click('button[title="Open New Private Window with Tor"]');
-    const torWin = await torWinPromise;
-    await torWin.waitForLoadState('domcontentloaded');
-    await torWin.waitForSelector('text=TOR PRIVATE');
-    await torWin.waitForSelector('text=Private Window with Tor');
-    console.log('[E2E] PASS: Private Window with Tor UI and status verified.');
 
     console.log('ALL PLAYWRIGHT E2E TESTS PASSED');
   } finally {

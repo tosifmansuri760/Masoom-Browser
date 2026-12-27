@@ -1,7 +1,7 @@
 {
   "name": "masoom-browser",
   "version": "2.0.0",
-  "description": "Masoom — Privacy-first, Chromium-powered desktop web browser with Private Mode, bundled Tor routing, network & cosmetic ad-blocking, and SQLite persistence.",
+  "description": "Masoom — Privacy-first, Chromium-powered desktop web browser with Matte Graphite Sidebar UI, Private Mode, network & cosmetic ad-blocking, and SQLite persistence.",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -13,7 +13,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node tests/e2e/browser.e2e.mjs",
-    "fetch-tor": "node scripts/fetch-tor.mjs",
     "generate:licenses": "node scripts/generate-licenses.mjs",
     "pack": "npm run build && electron-builder --dir",
     "pack:win": "npm run build && electron-builder --win --dir",
@@ -29,7 +28,6 @@
     "chromium",
     "electron",
     "privacy",
-    "tor",
     "adblock",
     "typescript",
     "react"

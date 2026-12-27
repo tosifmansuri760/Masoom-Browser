@@ -5,7 +5,7 @@ export class HistoryManager {
   constructor(private readonly database: MasoomDatabase) {}
 
   recordVisit(title: string, url: string, mode: WindowMode, favicon = '', now = Date.now()): void {
-    // Hard guard: never record history for Private or Tor windows, internal URLs, or blank pages
+    // Hard guard: never record history for Private windows, internal URLs, or blank pages
     if (mode !== 'normal') return;
     if (!url || url.startsWith('masoom://') || url === 'about:blank') return;
 

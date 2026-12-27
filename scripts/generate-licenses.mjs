@@ -40,7 +40,6 @@ const lines = [
   '| --- | --- | --- |',
   '| **Electron** | MIT | Copyright (c) Electron contributors |',
   '| **Chromium** | BSD-style | Copyright (c) The Chromium Authors |',
-  '| **Tor Project (Tor Expert Bundle)** | BSD-3-Clause | Copyright (c) The Tor Project, Inc. (see `resources/tor/LICENSE-TOR.txt`) |',
   '| **EasyList & EasyPrivacy** | CC BY-SA 3.0 / GPLv3+ | The EasyList Authors (`https://easylist.to/`) |',
   '',
   '## Production npm Dependencies',

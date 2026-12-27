@@ -171,9 +171,9 @@ export const TabBar: React.FC<TabBarProps> = ({
       )}
 
       {mode !== 'normal' && (
-        <div className="mode-pill no-drag" title={mode === 'tor' ? 'Private Window with Tor Routing' : 'Private Window (In-Memory)'}>
+        <div className="mode-pill no-drag" title="Private Window (In-Memory)">
           <Shield size={12} />
-          {mode === 'tor' ? 'TOR PRIVATE' : 'PRIVATE'}
+          PRIVATE
         </div>
       )}
 

@@ -15,7 +15,6 @@ export const ErrorPage: React.FC<{
     invalid_url: 'Invalid Web Address',
     ssl: 'Untrusted Security Certificate',
     timeout: 'Connection Timed Out',
-    tor: 'Tor Circuit Unavailable (Fail-Closed)',
     proxy: 'Proxy Connection Failed',
     crashed: 'Tab Crashed',
     http_warning: 'Insecure Site Warning (HTTPS Upgrade Failed)',
@@ -52,9 +51,9 @@ export const ErrorPage: React.FC<{
               Go Back
             </button>
           )}
-          {(error.errorType === 'tor' || error.errorType === 'proxy') && (
+          {error.errorType === 'proxy' && (
             <button className="btn-secondary" onClick={onOpenSettings}>
-              Open Tor / Network Settings
+              Open Network Settings
             </button>
           )}
         </div>

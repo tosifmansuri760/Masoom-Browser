@@ -199,6 +199,24 @@ export const MIGRATIONS: Migration[] = [
         ALTER TABLE extensions ADD COLUMN icon_data_url TEXT NOT NULL DEFAULT '';
       `);
     }
+  },
+  {
+    version: 6,
+    name: 'telemetry_and_remote_config',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS telemetry_meta (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          install_id TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS remote_config_cache (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          config_json TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    }
   }
 ];
 

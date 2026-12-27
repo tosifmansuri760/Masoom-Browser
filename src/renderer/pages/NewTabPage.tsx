@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import type { AdblockStats, HistoryItem, NewTabShortcut, WindowMode } from '@shared/types';
+import type { AdblockStats, HistoryItem, NewTabShortcut, RemoteConfigStatus, WindowMode } from '@shared/types';
+import { MascotArtwork } from '../components/MascotArtwork';
 import { MasoomLogo } from '../components/MasoomLogo';
 
 function formatBytes(bytes: number): string {
@@ -15,6 +16,9 @@ export const NewTabPage: React.FC<{
   showClock?: boolean;
   showShortcuts?: boolean;
   showPrivacyStats?: boolean;
+  showMascot?: boolean;
+  tagline?: string;
+  remoteStatus?: RemoteConfigStatus;
   onNavigate: (input: string) => void;
 }> = ({
   mode,
@@ -23,6 +27,9 @@ export const NewTabPage: React.FC<{
   showClock = true,
   showShortcuts = true,
   showPrivacyStats = true,
+  showMascot = true,
+  tagline = 'Your friendly private browser',
+  remoteStatus,
   onNavigate
 }) => {
   const [query, setQuery] = useState('');
@@ -61,173 +68,169 @@ export const NewTabPage: React.FC<{
     setFormUrl('');
   };
 
+  const totalBlocked = stats.totalBlockedAds + stats.totalBlockedTrackers;
+
   return (
-    <div style={{ minHeight: '100%', padding: '42px 24px', ...bgStyle }}>
-      <div style={{ maxWidth: 860, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <MasoomLogo size={48} />
-            <div>
-              <h1 style={{ margin: 0, fontSize: 28 }}>Masoom</h1>
-              <div className="muted">Zero-telemetry Chromium browser</div>
+    <div
+      style={{
+        minHeight: '100%',
+        padding: '32px 24px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        ...bgStyle
+      }}
+    >
+      <div style={{ maxWidth: 720, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
+        {showMascot && (
+          <div style={{ marginTop: 4 }}>
+            <MascotArtwork width={220} />
+          </div>
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <MasoomLogo size={38} />
+          <div>
+            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em' }}>Masoom</h1>
+            <div className="muted" style={{ fontSize: 13 }}>{tagline}</div>
+          </div>
+        </div>
+
+        {showClock && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.02em' }}>
+              {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </div>
+            <div className="muted" style={{ fontSize: 12.5 }}>
+              {now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
             </div>
           </div>
-          {showClock && (
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 24, fontWeight: 700 }}>
-                {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </div>
-              <div className="muted">{now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div>
-            </div>
-          )}
-        </div>
+        )}
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (query.trim()) onNavigate(query);
           }}
-          style={{ display: 'flex', gap: 10 }}
+          style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 560 }}
         >
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search privately or enter URL..."
+            placeholder="Search or type URL..."
             style={{
               flex: 1,
-              height: 46,
-              padding: '0 16px',
-              borderRadius: 12,
+              height: 44,
+              padding: '0 18px',
+              borderRadius: 999,
               border: '1px solid var(--border)',
-              background: 'var(--bg-input)',
+              background: 'var(--bg-chrome)',
               color: 'var(--text)',
-              fontSize: 15,
+              fontSize: 14,
               outline: 'none'
             }}
           />
-          <button type="submit" className="btn-primary" style={{ height: 46, padding: '0 22px' }}>
-            Search
+          <button type="submit" className="btn-primary" style={{ height: 44, padding: '0 20px', borderRadius: 999 }}>
+            Go
           </button>
         </form>
 
-        {/* Real Privacy Stats (never hardcoded) */}
-        {showPrivacyStats && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
-            <div className="card">
-              <div className="muted">ADS BLOCKED</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>
-                {stats.totalBlockedAds.toLocaleString()}
-              </div>
+        {showShortcuts && (
+          <div style={{ width: '100%', maxWidth: 640 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>QUICK SHORTCUTS</span>
+              <button
+                className="btn-secondary"
+                style={{ fontSize: 11.5, padding: '4px 9px' }}
+                onClick={() => {
+                  setEditingId(null);
+                  setFormTitle('');
+                  setFormUrl('');
+                  setAddingShortcut((v) => !v);
+                }}
+              >
+                {addingShortcut ? 'Cancel' : '+ Add'}
+              </button>
             </div>
-            <div className="card">
-              <div className="muted">TRACKERS BLOCKED</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>
-                {stats.totalBlockedTrackers.toLocaleString()}
+
+            {(addingShortcut || editingId !== null) && (
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <input
+                  className="input"
+                  style={{ flex: 1 }}
+                  placeholder="Title (e.g. YouTube)"
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                />
+                <input
+                  className="input"
+                  style={{ flex: 2 }}
+                  placeholder="URL (https://...)"
+                  value={formUrl}
+                  onChange={(e) => setFormUrl(e.target.value)}
+                />
+                <button className="btn-primary" onClick={() => void handleSaveShortcut()}>
+                  Save
+                </button>
               </div>
-            </div>
-            <div className="card">
-              <div className="muted">EST. BANDWIDTH SAVED</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>
-                {formatBytes(stats.estimatedBandwidthSavedBytes)}
-              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(136px, 1fr))', gap: 10 }}>
+              {shortcuts.map((s) => (
+                <div
+                  key={s.id}
+                  className="card"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '10px 12px',
+                    cursor: 'pointer',
+                    background: 'var(--bg-chrome)'
+                  }}
+                  onClick={() => onNavigate(s.url)}
+                >
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {s.title}
+                  </span>
+                  <button
+                    className="tab-icon-btn"
+                    title="Edit shortcut"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAddingShortcut(false);
+                      setEditingId(s.id);
+                      setFormTitle(s.title);
+                      setFormUrl(s.url);
+                    }}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    className="tab-icon-btn"
+                    title="Remove shortcut"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      setShortcuts(await window.masoomAPI.removeShortcut(s.id));
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* SQLite-Persisted Editable Quick-Access Shortcuts */}
-        {showShortcuts && <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <strong>Quick Shortcuts</strong>
-            <button
-              className="btn-secondary"
-              onClick={() => {
-                setEditingId(null);
-                setFormTitle('');
-                setFormUrl('');
-                setAddingShortcut((v) => !v);
-              }}
-            >
-              {addingShortcut ? 'Cancel' : '+ Add Shortcut'}
-            </button>
-          </div>
-
-          {(addingShortcut || editingId !== null) && (
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <input
-                placeholder="Title"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-input)', color: 'var(--text)' }}
-              />
-              <input
-                placeholder="https://example.com"
-                value={formUrl}
-                onChange={(e) => setFormUrl(e.target.value)}
-                style={{ flex: 1, padding: 8, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-input)', color: 'var(--text)' }}
-              />
-              <button className="btn-primary" onClick={() => void handleSaveShortcut()}>
-                {editingId !== null ? 'Update' : 'Save'}
-              </button>
-            </div>
-          )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 10 }}>
-            {shortcuts.map((s) => (
-              <div
-                key={s.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border)',
-                  cursor: 'pointer',
-                  gap: 6
-                }}
-                onClick={() => onNavigate(s.url)}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, flex: 1 }}>
-                  {s.title}
-                </span>
-                <button
-                  className="tab-icon-btn"
-                  title="Edit shortcut"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAddingShortcut(false);
-                    setEditingId(s.id);
-                    setFormTitle(s.title);
-                    setFormUrl(s.url);
-                  }}
-                >
-                  ✎
-                </button>
-                <button
-                  className="tab-icon-btn"
-                  title="Remove shortcut"
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    setShortcuts(await window.masoomAPI.removeShortcut(s.id));
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>}
-
         {mode === 'normal' && topSites.length > 0 && (
-          <div className="card">
-            <strong style={{ display: 'block', marginBottom: 10 }}>Frequently Visited</strong>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
-              {topSites.map((site) => (
+          <div style={{ width: '100%', maxWidth: 640 }}>
+            <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>FREQUENTLY VISITED</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {topSites.slice(0, 6).map((site) => (
                 <button
                   key={site.id}
                   className="btn-secondary"
-                  style={{ textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                   onClick={() => onNavigate(site.url)}
                 >
                   {site.title || site.url}
@@ -237,6 +240,25 @@ export const NewTabPage: React.FC<{
           </div>
         )}
       </div>
+
+      {/* Understated Single-Line Footer */}
+      {showPrivacyStats && (
+        <div
+          className="muted"
+          data-testid="newtab-footer"
+          style={{
+            textAlign: 'center',
+            fontSize: 12,
+            paddingTop: 24,
+            borderTop: '1px solid var(--border)',
+            maxWidth: 720,
+            width: '100%',
+            margin: '24px auto 0'
+          }}
+        >
+          {totalBlocked.toLocaleString()} Ads &amp; Trackers Blocked · {formatBytes(stats.estimatedBandwidthSavedBytes)} Bandwidth Saved · Shield Active · Admin Sync: {remoteStatus?.connected ? 'Connected' : 'Offline'}
+        </div>
+      )}
     </div>
   );
 };

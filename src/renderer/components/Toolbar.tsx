@@ -20,15 +20,13 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
-import type { BookmarkItem, OmniboxSuggestion, TabInfo, TorState, WindowMode } from '@shared/types';
+import type { BookmarkItem, OmniboxSuggestion, TabInfo } from '@shared/types';
 import { getSecurityState } from '@shared/utils/urlResolver';
 
 interface ToolbarProps {
   windowId: number;
-  mode: WindowMode;
   activeTab: TabInfo | null;
   bookmarks: BookmarkItem[];
-  torState: TorState;
   showHomeButton: boolean;
   activeDownloadCount: number;
   omniboxRef: React.RefObject<HTMLInputElement>;
@@ -37,17 +35,14 @@ interface ToolbarProps {
   onToggleBookmark: () => void;
   onOpenOverlay: (section: string) => void;
   onToggleShieldPopover: () => void;
-  onToggleTorPopover: () => void;
   onToggleDownloadsPopover: () => void;
   onSavePdf: () => void;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
   windowId,
-  mode,
   activeTab,
   bookmarks,
-  torState,
   showHomeButton,
   activeDownloadCount,
   omniboxRef,
@@ -56,7 +51,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onToggleBookmark,
   onOpenOverlay,
   onToggleShieldPopover,
-  onToggleTorPopover,
   onToggleDownloadsPopover,
   onSavePdf
 }) => {
@@ -99,17 +93,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const isBookmarked = Boolean(activeTab && bookmarks.some((b) => b.url === activeTab.url));
   const secState = getSecurityState(activeUrl);
 
-  const torDotColor =
-    torState.status === 'connected'
-      ? '#22c55e'
-      : torState.status === 'connecting' || torState.status === 'reconnecting'
-        ? '#f59e0b'
-        : torState.status === 'error'
-          ? '#ef4444'
-          : '#64748b';
-
   return (
-    <div className="nav-bar">
+    <div className="toolbar">
       <button
         className="icon-btn"
         title="Back"
@@ -167,11 +152,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             ref={omniboxRef}
             className="omnibox-input"
             value={inputValue}
-            placeholder={
-              mode === 'tor'
-                ? 'Search or enter address (routed via Tor)...'
-                : 'Search or enter web address...'
-            }
+            placeholder="Search or enter web address..."
             onFocus={(e) => {
               setFocused(true);
               e.target.select();
@@ -275,27 +256,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         )}
       </div>
 
-      {mode === 'tor' && (
-        <button className="pill-btn" title={torState.message} onClick={onToggleTorPopover}>
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: torDotColor,
-              display: 'inline-block'
-            }}
-          />
-          {torState.status === 'connected'
-            ? 'Tor Connected'
-            : torState.status === 'connecting'
-              ? `Tor ${torState.bootstrapProgress}%`
-              : torState.status === 'error'
-                ? 'Tor Error'
-                : 'Tor Off'}
-        </button>
-      )}
-
       <button className="pill-btn" title="Masoom Ad & Tracker Shield" onClick={onToggleShieldPopover}>
         <Shield size={14} color="var(--accent)" />
         <span>{activeTab?.blockedCount ?? 0}</span>
@@ -328,14 +288,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         onClick={() => void window.masoomAPI.newWindow('private')}
       >
         + Private
-      </button>
-
-      <button
-        className="pill-btn"
-        title="Open New Private Window with Tor"
-        onClick={() => void window.masoomAPI.newWindow('tor')}
-      >
-        <Globe size={13} /> Tor
       </button>
 
       <button className="icon-btn" title="Masoom Settings" onClick={() => onOpenOverlay('general')}>

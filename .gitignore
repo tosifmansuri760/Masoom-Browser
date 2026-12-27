@@ -2,7 +2,10 @@ node_modules/
 dist/
 out/
 *.log
+*.db
+*.db-wal
+*.db-shm
+.env
 .DS_Store
 Thumbs.db
-resources/tor/bin/
 test-results/
