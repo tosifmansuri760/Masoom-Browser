@@ -40,6 +40,8 @@ interface ManagedWindow {
   leftOffset: number;
   overlayOpen: boolean;
   split: SplitViewState;
+  activeSpace: SpaceId;
+  lastActiveBySpace: Map<SpaceId, string>;
 }
 
 export class WindowManager {
@@ -165,7 +167,9 @@ export class WindowManager {
       topOffset: 0,
       leftOffset: 248,
       overlayOpen: false,
-      split: { enabled: false, secondaryTabId: null, ratio: 0.5 }
+      split: { enabled: false, secondaryTabId: null, ratio: 0.5 },
+      activeSpace: 'personal',
+      lastActiveBySpace: new Map()
     };
     this.windows.set(windowId, managed);
     this.deps.tabManager.initWindow(windowId);
@@ -203,7 +207,8 @@ export class WindowManager {
             const tab = this.createTab(windowId, t.url, {
               pinned: t.pinned,
               suspended: idx !== activeIdx && !t.url.startsWith('masoom://'),
-              title: t.title
+              title: t.title,
+              spaceId: t.spaceId ?? 'personal'
             });
             if (tab) createdIds.push(tab.id);
           });
@@ -574,7 +579,7 @@ export class WindowManager {
       isHttps: resolved.url.startsWith('https://'),
       insecureWarning: resolved.url.startsWith('http://'),
       lastActiveAt: Date.now(),
-      spaceId: opts?.spaceId ?? 'personal'
+      spaceId: opts?.spaceId ?? managed.activeSpace
     };
 
     if (isLazySuspended) {
@@ -654,6 +659,8 @@ export class WindowManager {
     }
 
     managed.activeTabId = tabId;
+    managed.activeSpace = tab.spaceId;
+    managed.lastActiveBySpace.set(tab.spaceId, tabId);
     try {
       managed.win.contentView.addChildView(nextView);
     } catch {
@@ -664,15 +671,52 @@ export class WindowManager {
     this.emitTabs(windowId);
   }
 
+  switchSpace(windowId: number, spaceId: SpaceId): void {
+    const managed = this.windows.get(windowId);
+    if (!managed || managed.win.isDestroyed()) return;
+
+    if (managed.activeTabId) {
+      const curTab = this.deps.tabManager.getTab(windowId, managed.activeTabId);
+      if (curTab) {
+        managed.lastActiveBySpace.set(curTab.spaceId, curTab.id);
+      }
+    }
+
+    managed.activeSpace = spaceId;
+    const spaceTabs = this.deps.tabManager.getTabsForSpace(windowId, spaceId);
+
+    if (spaceTabs.length === 0) {
+      if (managed.activeTabId) {
+        const prevView = managed.views.get(managed.activeTabId);
+        if (prevView) {
+          try {
+            managed.win.contentView.removeChildView(prevView);
+          } catch {
+            // ignore
+          }
+        }
+      }
+      const newTabUrl = managed.mode === 'private' ? 'masoom://private-newtab' : 'masoom://newtab';
+      this.createTab(windowId, newTabUrl, { spaceId });
+      return;
+    }
+
+    const rememberedId = managed.lastActiveBySpace.get(spaceId);
+    const target = (rememberedId && spaceTabs.find((t) => t.id === rememberedId)) || spaceTabs[spaceTabs.length - 1];
+    this.switchTab(windowId, target.id);
+  }
+
   switchTabByIndex(windowId: number, index: number): void {
-    const id = this.deps.tabManager.getTabIdByIndex(windowId, index);
+    const managed = this.windows.get(windowId);
+    if (!managed) return;
+    const id = this.deps.tabManager.getTabIdByIndex(windowId, index, managed.activeSpace);
     if (id) this.switchTab(windowId, id);
   }
 
   switchTabRelative(windowId: number, delta: 1 | -1): void {
     const managed = this.windows.get(windowId);
     if (!managed) return;
-    const id = this.deps.tabManager.getRelativeTabId(windowId, managed.activeTabId, delta);
+    const id = this.deps.tabManager.getRelativeTabId(windowId, managed.activeTabId, delta, managed.activeSpace);
     if (id) this.switchTab(windowId, id);
   }
 
@@ -696,15 +740,18 @@ export class WindowManager {
       managed.views.delete(tabId);
     }
 
-    this.deps.tabManager.closeTab(windowId, tabId, managed.mode);
-    const remaining = this.deps.tabManager.getTabs(windowId);
-    if (remaining.length === 0) {
-      managed.win.close();
+    const removed = this.deps.tabManager.closeTab(windowId, tabId, managed.mode);
+    const closedSpace = removed?.spaceId ?? managed.activeSpace;
+    const remainingInSpace = this.deps.tabManager.getTabsForSpace(windowId, closedSpace);
+
+    if (remainingInSpace.length === 0) {
+      const newTabUrl = managed.mode === 'private' ? 'masoom://private-newtab' : 'masoom://newtab';
+      this.createTab(windowId, newTabUrl, { spaceId: closedSpace });
       return;
     }
 
     if (managed.activeTabId === tabId) {
-      this.switchTab(windowId, remaining[remaining.length - 1].id);
+      this.switchTab(windowId, remainingInSpace[remainingInSpace.length - 1].id);
     } else {
       this.emitTabs(windowId);
     }
@@ -712,7 +759,7 @@ export class WindowManager {
 
   duplicateTab(windowId: number, tabId: string): void {
     const tab = this.deps.tabManager.getTab(windowId, tabId);
-    if (tab) this.createTab(windowId, tab.url);
+    if (tab) this.createTab(windowId, tab.url, { spaceId: tab.spaceId });
   }
 
   togglePinTab(windowId: number, tabId: string): void {
@@ -736,8 +783,9 @@ export class WindowManager {
   }
 
   restoreClosedTab(windowId: number): void {
+    const managed = this.windows.get(windowId);
     const rec = this.deps.tabManager.popClosedTab(windowId);
-    if (rec) this.createTab(windowId, rec.url, { pinned: rec.pinned });
+    if (rec) this.createTab(windowId, rec.url, { pinned: rec.pinned, spaceId: managed?.activeSpace ?? 'personal' });
   }
 
   navigateTab(windowId: number, tabId: string | undefined, rawInput: string): void {
@@ -1071,7 +1119,8 @@ export class WindowManager {
     });
     managed.win.webContents.send(IPC.TABS_UPDATED, {
       tabs: list,
-      activeTabId: managed.activeTabId
+      activeTabId: managed.activeTabId,
+      activeSpace: managed.activeSpace
     });
   }
 

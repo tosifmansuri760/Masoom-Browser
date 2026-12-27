@@ -53,14 +53,26 @@ describe('Major Upgrade Features: Spaces, Schemas, Telemetry & RemoteConfig', ()
     expect(TelemetrySettingsSchema.safeParse({ serverUrl: 'ftp://bad' }).success).toBe(false);
   });
 
-  it('tracks tab spaces in TabManager', () => {
+  it('tracks tab spaces and isolates cycling/indexing per space in TabManager', () => {
     const tm = new TabManager();
     tm.initWindow(1);
-    tm.addTab(1, makeTab('t1', 'personal'));
-    expect(tm.getTab(1, 't1')?.spaceId).toBe('personal');
-    const tab = tm.getTab(1, 't1');
-    if (tab) tab.spaceId = 'work';
-    expect(tm.getTab(1, 't1')?.spaceId).toBe('work');
+    tm.addTab(1, makeTab('p1', 'personal'));
+    tm.addTab(1, makeTab('p2', 'personal'));
+    tm.addTab(1, makeTab('w1', 'work'));
+    tm.addTab(1, makeTab('f1', 'fun'));
+
+    expect(tm.getTabsForSpace(1, 'personal').map((t) => t.id)).toEqual(['p1', 'p2']);
+    expect(tm.getTabsForSpace(1, 'work').map((t) => t.id)).toEqual(['w1']);
+    expect(tm.getTabsForSpace(1, 'fun').map((t) => t.id)).toEqual(['f1']);
+
+    // Cycling within 'personal' must never jump into 'work' or 'fun'
+    expect(tm.getRelativeTabId(1, 'p2', 1, 'personal')).toBe('p1');
+    expect(tm.getTabIdByIndex(1, 0, 'work')).toBe('w1');
+    expect(tm.getTabIdByIndex(1, 1, 'work')).toBeNull();
+
+    tm.setTabSpace(1, 'p2', 'work');
+    expect(tm.getTabsForSpace(1, 'personal').map((t) => t.id)).toEqual(['p1']);
+    expect(tm.getTabsForSpace(1, 'work').map((t) => t.id)).toEqual(['p2', 'w1']);
   });
 
   it('sends anonymous telemetry ping with installId, version, and platform only', async () => {

@@ -19,15 +19,15 @@
 :root[data-preset='crisp-light'],
 :root[data-theme='light'] {
   --bg-window: #f8f8f7;
-  --bg-chrome: #f0f1ef;
+  --bg-chrome: #efefed;
   --bg-surface: #ffffff;
-  --bg-hover: #e5e7eb;
-  --bg-tab: #f0f1ef;
+  --bg-hover: #e5e5e1;
+  --bg-tab: #efefed;
   --bg-tab-active: #ffffff;
   --bg-input: #ffffff;
-  --border: #e0e2e5;
+  --border: #dcdcd8;
   --text: #18181b;
-  --text-muted: #6b7280;
+  --text-muted: #52525b;
 }
 
 :root[data-preset='warm-espresso'] {

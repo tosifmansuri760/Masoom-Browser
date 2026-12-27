@@ -72,16 +72,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [updateCheckMsg, setUpdateCheckMsg] = useState('');
   const [licensesText, setLicensesText] = useState('');
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [serverUrlInput, setServerUrlInput] = useState(settings.telemetry?.serverUrl || 'http://127.0.0.1:4782');
-  const [serverUrlSaved, setServerUrlSaved] = useState(false);
 
   useEffect(() => {
     setCustomRulesText((settings.adblock.customRules || []).join('\n'));
   }, [settings.adblock.customRules]);
-
-  useEffect(() => {
-    setServerUrlInput(settings.telemetry?.serverUrl || 'http://127.0.0.1:4782');
-  }, [settings.telemetry?.serverUrl]);
 
   useEffect(() => {
     if (section === 'history') void window.masoomAPI.getHistory().then(setHistory);
@@ -314,6 +308,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         {section === 'appearance' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <h2 style={{ marginTop: 0 }}>Appearance &amp; Sidebar</h2>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className={settings.appearance.theme !== 'light' ? 'btn-primary' : 'btn-secondary'}
+                onClick={() => void update({ appearance: { themePreset: 'matte-graphite', theme: 'dark' } })}
+              >
+                Black (Matte Dark)
+              </button>
+              <button
+                className={settings.appearance.theme === 'light' ? 'btn-primary' : 'btn-secondary'}
+                onClick={() => void update({ appearance: { themePreset: 'crisp-light', theme: 'light' } })}
+              >
+                White (Crisp Light)
+              </button>
+            </div>
             <label>
               <div className="muted">Browser Layout</div>
               <select
@@ -506,33 +514,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onChange={(e) => void update({ telemetry: { allowLiveAdminThemes: e.target.checked } })}
               />
               Allow Live Admin Themes, New Tab artwork &amp; announcement updates
-            </label>
-            <label>
-              <div className="muted">Masoom Admin / Analytics Server URL</div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                <input
-                  value={serverUrlInput}
-                  onChange={(e) => {
-                    setServerUrlInput(e.target.value);
-                    setServerUrlSaved(false);
-                  }}
-                  placeholder="http://127.0.0.1:4782"
-                  style={{ flex: 1, padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)' }}
-                />
-                <button
-                  className="btn-primary"
-                  onClick={() => {
-                    const trimmed = serverUrlInput.trim();
-                    if (/^https?:\/\//i.test(trimmed)) {
-                      void update({ telemetry: { serverUrl: trimmed } });
-                      setServerUrlSaved(true);
-                    }
-                  }}
-                >
-                  Save URL
-                </button>
-              </div>
-              {serverUrlSaved && <div style={{ color: 'var(--accent)', fontSize: 12, marginTop: 4 }}>Server URL updated.</div>}
             </label>
           </div>
         )}

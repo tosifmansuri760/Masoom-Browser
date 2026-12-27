@@ -6,11 +6,13 @@ import {
   Headphones,
   Lock,
   Minus,
+  Moon,
   Plus,
   RotateCw,
   Settings,
   Shield,
   Square,
+  Sun,
   Unlock,
   Volume2,
   VolumeX,
@@ -40,6 +42,7 @@ interface SidebarProps {
   vibeEnabledFlag: boolean;
   vibeMode: VibeSoundMode;
   blockedCount: number;
+  isDarkTheme: boolean;
   omniboxRef: React.RefObject<HTMLInputElement>;
   onSelectSpace: (space: SpaceId) => void;
   onNewTab: () => void;
@@ -48,6 +51,7 @@ interface SidebarProps {
   onMuteTab: (tabId: string) => void;
   onNavigate: (input: string) => void;
   onOpenSettings: () => void;
+  onToggleTheme: () => void;
   onToggleShield: () => void;
   onToggleSplitView: () => void;
   onCycleVibeMode: () => void;
@@ -74,6 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   vibeEnabledFlag,
   vibeMode,
   blockedCount,
+  isDarkTheme,
   omniboxRef,
   onSelectSpace,
   onNewTab,
@@ -82,6 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onMuteTab,
   onNavigate,
   onOpenSettings,
+  onToggleTheme,
   onToggleShield,
   onToggleSplitView,
   onCycleVibeMode,
@@ -99,8 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [activeTab?.url, focused]);
 
   const secState = getSecurityState(activeTab?.url || '');
-  const spaceTabs = tabs.filter((t) => (t.spaceId || 'personal') === activeSpace);
-  const visibleTabs = spaceTabs.length > 0 ? spaceTabs : tabs;
+  const visibleTabs = tabs.filter((t) => (t.spaceId || 'personal') === activeSpace);
 
   if (collapsed) {
     return (
@@ -343,6 +348,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="sidebar-footer">
         <button className="icon-btn" title="Settings" onClick={onOpenSettings}>
           <Settings size={15} />
+        </button>
+        <button
+          className="icon-btn"
+          data-testid="theme-toggle-btn"
+          title={isDarkTheme ? 'Switch to White (Light) Theme' : 'Switch to Black (Dark) Theme'}
+          onClick={onToggleTheme}
+        >
+          {isDarkTheme ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <button className="icon-btn" title="Masoom Shield (Ad Blocker)" onClick={onToggleShield} style={{ width: 'auto', padding: '0 6px', gap: 4 }}>
           <Shield size={14} />

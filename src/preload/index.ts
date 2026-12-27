@@ -92,6 +92,8 @@ const api = {
   // Spaces, Split View & Remote Config
   setTabSpace: (windowId: number, tabId: string, spaceId: SpaceId) =>
     ipcRenderer.invoke(IPC.TAB_SET_SPACE, { windowId, tabId, spaceId }),
+  switchSpace: (windowId: number, spaceId: SpaceId) =>
+    ipcRenderer.invoke(IPC.SPACE_SWITCH, { windowId, spaceId }),
   toggleSplitView: (windowId: number, secondaryTabId?: string | null) =>
     ipcRenderer.invoke(IPC.SPLIT_VIEW_TOGGLE, { windowId, secondaryTabId }) as Promise<SplitViewState>,
   setSplitRatio: (windowId: number, ratio: number) =>
@@ -198,8 +200,11 @@ const api = {
     ipcRenderer.on(IPC.WINDOW_INIT, handler);
     return () => ipcRenderer.removeListener(IPC.WINDOW_INIT, handler);
   },
-  onTabsUpdated: (cb: (data: { tabs: TabInfo[]; activeTabId: string | null }) => void) => {
-    const handler = (_e: Electron.IpcRendererEvent, data: { tabs: TabInfo[]; activeTabId: string | null }) => cb(data);
+  onTabsUpdated: (cb: (data: { tabs: TabInfo[]; activeTabId: string | null; activeSpace?: SpaceId }) => void) => {
+    const handler = (
+      _e: Electron.IpcRendererEvent,
+      data: { tabs: TabInfo[]; activeTabId: string | null; activeSpace?: SpaceId }
+    ) => cb(data);
     ipcRenderer.on(IPC.TABS_UPDATED, handler);
     return () => ipcRenderer.removeListener(IPC.TABS_UPDATED, handler);
   },

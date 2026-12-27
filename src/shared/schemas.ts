@@ -21,6 +21,11 @@ export const TabNewSchema = z.object({
   spaceId: z.enum(['personal', 'work', 'fun']).optional()
 });
 
+export const SpaceSwitchSchema = z.object({
+  windowId: WindowIdSchema,
+  spaceId: z.enum(['personal', 'work', 'fun'])
+});
+
 export const TabActionSchema = z.object({
   windowId: WindowIdSchema,
   tabId: TabIdSchema

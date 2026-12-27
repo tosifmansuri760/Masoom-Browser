@@ -1,12 +1,16 @@
 {
   "name": "masoom-admin",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "private": true,
-  "type": "module",
+  "description": "Masoom Admin Control Center — Desktop analytics & live remote config panel",
+  "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:admin-exe": "npm run build && npm run build:electron && electron-builder --win --publish never",
+    "start": "npm run build && npm run build:electron && electron .",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -15,9 +19,12 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@types/node": "^22.10.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.7.2",
     "vite": "^6.0.6"
   }

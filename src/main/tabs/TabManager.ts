@@ -1,4 +1,4 @@
-import type { ClosedTabRecord, TabInfo, WindowMode } from '../../shared/types';
+import type { ClosedTabRecord, SpaceId, TabInfo, WindowMode } from '../../shared/types';
 import type { MasoomDatabase } from '../database/db';
 
 const MAX_CLOSED_STACK = 25;
@@ -18,8 +18,19 @@ export class TabManager {
     return this.tabsByWindow.get(windowId) || [];
   }
 
+  getTabsForSpace(windowId: number, spaceId: SpaceId): TabInfo[] {
+    return this.getTabs(windowId).filter((t) => t.spaceId === spaceId);
+  }
+
   getTab(windowId: number, tabId: string): TabInfo | undefined {
     return this.getTabs(windowId).find((t) => t.id === tabId);
+  }
+
+  setTabSpace(windowId: number, tabId: string, spaceId: SpaceId): TabInfo | undefined {
+    const tab = this.getTab(windowId, tabId);
+    if (!tab) return undefined;
+    tab.spaceId = spaceId;
+    return tab;
   }
 
   addTab(windowId: number, tab: TabInfo): void {
@@ -92,15 +103,15 @@ export class TabManager {
     return tab;
   }
 
-  getTabIdByIndex(windowId: number, index: number): string | null {
-    const list = this.getTabs(windowId);
+  getTabIdByIndex(windowId: number, index: number, spaceId?: SpaceId): string | null {
+    const list = spaceId ? this.getTabsForSpace(windowId, spaceId) : this.getTabs(windowId);
     if (list.length === 0) return null;
     if (index >= 8) return list[list.length - 1].id;
     return list[index]?.id ?? null;
   }
 
-  getRelativeTabId(windowId: number, activeTabId: string | null, delta: 1 | -1): string | null {
-    const list = this.getTabs(windowId);
+  getRelativeTabId(windowId: number, activeTabId: string | null, delta: 1 | -1, spaceId?: SpaceId): string | null {
+    const list = spaceId ? this.getTabsForSpace(windowId, spaceId) : this.getTabs(windowId);
     if (list.length === 0) return null;
     const cur = list.findIndex((t) => t.id === activeTabId);
     if (cur === -1) return list[0].id;

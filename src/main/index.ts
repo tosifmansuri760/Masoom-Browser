@@ -27,6 +27,7 @@ import {
   ShortcutAddSchema,
   ShortcutIdSchema,
   ShortcutUpdateSchema,
+  SpaceSwitchSchema,
   SplitViewRatioSchema,
   SplitViewToggleSchema,
   TabActionSchema,
@@ -298,6 +299,10 @@ function registerIpcHandlers(ctx: {
   ipcMain.handle(IPC.TAB_SET_SPACE, (_e, raw) => {
     const { windowId, tabId, spaceId } = validatePayload(TabSpaceSchema, raw);
     ctx.windowManager.setTabSpace(windowId, tabId, spaceId);
+  });
+  ipcMain.handle(IPC.SPACE_SWITCH, (_e, raw) => {
+    const { windowId, spaceId } = validatePayload(SpaceSwitchSchema, raw);
+    ctx.windowManager.switchSpace(windowId, spaceId);
   });
   ipcMain.handle(IPC.SPLIT_VIEW_TOGGLE, (_e, raw) => {
     const { windowId, secondaryTabId } = validatePayload(SplitViewToggleSchema, raw);

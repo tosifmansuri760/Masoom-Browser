@@ -45,7 +45,9 @@ const PRESET_PREVIEW: Record<ThemePreset, { bg: string; fg: string; card: string
 };
 
 export const App: React.FC = () => {
-  const [serverBase, setServerBase] = useState(() => localStorage.getItem('masoom_admin_server') || '');
+  const [serverBase, setServerBase] = useState(
+    () => localStorage.getItem('masoom_admin_server') || 'http://127.0.0.1:4782'
+  );
   const [token, setToken] = useState(() => localStorage.getItem('masoom_admin_token') || '');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -286,6 +288,26 @@ export const App: React.FC = () => {
                 {statusMsg}
               </div>
             )}
+
+            <div className="field">
+              <span className="muted">Quick Theme Switch (Black / White)</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className={`btn ${config.themePreset !== 'crisp-light' ? 'btn-primary' : ''}`}
+                  onClick={() => setConfig({ ...config, themePreset: 'matte-graphite' })}
+                >
+                  Black (Dark)
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${config.themePreset === 'crisp-light' ? 'btn-primary' : ''}`}
+                  onClick={() => setConfig({ ...config, themePreset: 'crisp-light' })}
+                >
+                  White (Light)
+                </button>
+              </div>
+            </div>
 
             <label className="field">
               <span className="muted">Global Theme Preset</span>

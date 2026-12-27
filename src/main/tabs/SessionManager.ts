@@ -1,10 +1,11 @@
-import type { BrowserSettings, TabInfo } from '../../shared/types';
+import type { BrowserSettings, SpaceId, TabInfo } from '../../shared/types';
 import type { MasoomDatabase } from '../database/db';
 
 export interface SavedTabState {
   url: string;
   title: string;
   pinned: boolean;
+  spaceId?: SpaceId;
 }
 
 export interface SavedWindowSession {
@@ -25,7 +26,7 @@ export class SessionManager {
       .map((w) => {
         const tabs = w.tabs
           .filter((t) => t.url && t.url !== 'about:blank')
-          .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned }));
+          .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, spaceId: t.spaceId }));
         const activeIdx = Math.max(
           0,
           w.tabs.findIndex((t) => t.id === w.activeTabId)

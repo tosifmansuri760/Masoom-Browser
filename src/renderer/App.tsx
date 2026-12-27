@@ -199,6 +199,7 @@ export const App: React.FC = () => {
       window.masoomAPI.onTabsUpdated((data) => {
         setTabs(data.tabs);
         setActiveTabId(data.activeTabId);
+        if (data.activeSpace) setActiveSpace(data.activeSpace);
       }),
       window.masoomAPI.onTabError((err) => setTabError(err)),
       window.masoomAPI.onTabUnresponsive(({ tabId, unresponsive }) => {
@@ -332,19 +333,37 @@ export const App: React.FC = () => {
 
   const isAllowlisted = Boolean(currentHost && settings.adblock.siteAllowlist.includes(currentHost));
 
+  const [localThemeTs, setLocalThemeTs] = useState(0);
+  const useLiveTheme = allowLive && remoteConfig.connected && remoteConfig.lastSyncedAt > localThemeTs;
+
   const effectivePreset: ThemePreset =
-    allowLive && rc.themePreset ? rc.themePreset : settings.appearance.themePreset || 'matte-graphite';
+    useLiveTheme && rc.themePreset ? rc.themePreset : settings.appearance.themePreset || 'matte-graphite';
   const effectiveTheme: ThemeMode =
-    allowLive && rc.themePreset
+    useLiveTheme && rc.themePreset
       ? rc.themePreset === 'crisp-light'
         ? 'light'
         : 'dark'
       : settings.appearance.theme;
-  const effectiveAccent = allowLive && rc.accentColor ? rc.accentColor : settings.appearance.accentColor;
-  const effectiveShowMascot = allowLive ? rc.newTabMascotEnabled : (settings.appearance.showMascot ?? true);
-  const effectiveTagline = allowLive && rc.newTabTagline ? rc.newTabTagline : 'Your friendly private browser';
+  const effectiveAccent = useLiveTheme && rc.accentColor ? rc.accentColor : settings.appearance.accentColor;
+  const effectiveShowMascot = allowLive && remoteConfig.connected ? rc.newTabMascotEnabled : (settings.appearance.showMascot ?? true);
+  const effectiveTagline = allowLive && remoteConfig.connected && rc.newTabTagline ? rc.newTabTagline : 'Your friendly private browser';
   const splitFeatureEnabled = rc.featureFlags?.splitView ?? true;
   const vibeFeatureEnabled = rc.featureFlags?.vibeMode ?? true;
+
+  const isDarkTheme =
+    effectiveTheme === 'dark' ||
+    (effectiveTheme === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true));
+
+  const handleToggleBlackWhite = () => {
+    const nextIsLight = isDarkTheme;
+    setLocalThemeTs(Date.now());
+    void window.masoomAPI.updateSettings({
+      appearance: {
+        themePreset: nextIsLight ? 'crisp-light' : 'matte-graphite',
+        theme: nextIsLight ? 'light' : 'dark'
+      }
+    });
+  };
 
   return (
     <ThemeProvider
@@ -369,13 +388,13 @@ export const App: React.FC = () => {
               vibeEnabledFlag={vibeFeatureEnabled}
               vibeMode={vibeMode}
               blockedCount={activeTab?.blockedCount ?? 0}
+              isDarkTheme={isDarkTheme}
               omniboxRef={omniboxRef}
               onSelectSpace={(space) => {
                 setActiveSpace(space);
-                const firstInSpace = tabs.find((t) => (t.spaceId || 'personal') === space);
-                if (firstInSpace) {
-                  void window.masoomAPI.switchTab(windowId, firstInSpace.id);
-                }
+                setOverlaySection(null);
+                setTabError(null);
+                void window.masoomAPI.switchSpace(windowId, space);
               }}
               onNewTab={() => {
                 setOverlaySection(null);
@@ -394,6 +413,7 @@ export const App: React.FC = () => {
               onMuteTab={(id) => void window.masoomAPI.muteTab(windowId, id)}
               onNavigate={handleNavigate}
               onOpenSettings={() => setOverlaySection((cur) => (cur ? null : 'general'))}
+              onToggleTheme={handleToggleBlackWhite}
               onToggleShield={() => {
                 setDownloadsOpen(false);
                 setBookmarkPopoverOpen(false);

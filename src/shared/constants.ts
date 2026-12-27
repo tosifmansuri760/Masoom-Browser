@@ -97,7 +97,9 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   telemetry: {
     enabled: true,
     allowLiveAdminThemes: true,
-    serverUrl: 'http://localhost:4100'
+    serverUrl:
+      (typeof process !== 'undefined' && process.env?.VITE_MASOOM_SERVER_URL) ||
+      'http://127.0.0.1:4782'
   },
   adblock: {
     enabled: true,

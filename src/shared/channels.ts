@@ -39,6 +39,7 @@ export const IPC = {
   TAB_READER_DATA: 'tab:reader-data',
   TAB_UNRESPONSIVE: 'tab:unresponsive',
   TAB_SET_SPACE: 'tab:set-space',
+  SPACE_SWITCH: 'space:switch',
   SPLIT_VIEW_TOGGLE: 'split:toggle',
   SPLIT_VIEW_SET_RATIO: 'split:set-ratio',
   SPLIT_VIEW_UPDATED: 'split:updated',
