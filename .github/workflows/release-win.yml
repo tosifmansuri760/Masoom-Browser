@@ -38,7 +38,9 @@ jobs:
           npm test
 
       - name: Build Windows NSIS & Portable .exe
-        run: npm run build:win
+        run: |
+          npm run build
+          npx electron-builder --win --publish never
 
       - name: Upload .exe Build Artifacts
         uses: actions/upload-artifact@v6
