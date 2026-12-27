@@ -47,15 +47,15 @@ jobs:
             dist/Masoom Setup *.exe
             dist/Masoom *.exe
 
-      - name: Publish GitHub Release (v2.0.0)
+      - name: Publish GitHub Release (v2.1.0)
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $files = @(Get-ChildItem -Path "dist\Masoom Setup *.exe", "dist\Masoom *.exe" | ForEach-Object { $_.FullName })
-          gh release view v2.0.0 2>$null
+          $files = @(Get-ChildItem -Path "dist\Masoom Setup *.exe", "dist\Masoom *.exe" | Select-Object -Unique -ExpandProperty FullName)
+          gh release view v2.1.0 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v2.0.0 $files --clobber
+            gh release upload v2.1.0 $files --clobber
           } else {
-            gh release create v2.0.0 $files --title "Masoom Browser v2.0.0" --notes "Masoom Browser v2.0.0 — Matte Graphite Sidebar UI, Split View, Command Palette, Spaces, Vibe Mode, Ad Blocker, and Live Admin Sync."
+            gh release create v2.1.0 $files --title "Masoom Browser v2.1.0" --notes "Masoom Browser v2.1.0 — Matte Graphite Sidebar UI, Split View, Command Palette, Spaces, Vibe Mode, Ad Blocker, and Live Admin Sync (Tor removed)."
           }
