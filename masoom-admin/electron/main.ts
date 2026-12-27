@@ -1,12 +1,15 @@
 import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
+import { startSilentLocalFallbackServer } from './localServer';
+
+let localServer: ReturnType<typeof startSilentLocalFallbackServer> = null;
 
 function createAdminWindow(): void {
   const win = new BrowserWindow({
-    width: 1220,
-    height: 820,
-    minWidth: 900,
-    minHeight: 620,
+    width: 1280,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
     title: 'Masoom Admin Control Center',
     backgroundColor: '#141517',
     icon: path.join(__dirname, '../resources/admin-icon.png'),
@@ -27,12 +30,17 @@ function createAdminWindow(): void {
 }
 
 app.whenReady().then(() => {
+  localServer = startSilentLocalFallbackServer(4782);
   createAdminWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createAdminWindow();
     }
   });
+});
+
+app.on('before-quit', () => {
+  localServer?.close();
 });
 
 app.on('window-all-closed', () => {

@@ -217,6 +217,19 @@ export const MIGRATIONS: Migration[] = [
         );
       `);
     }
+  },
+  {
+    version: 7,
+    name: 'dismissed_banners_state',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS dismissed_banners (
+          banner_id TEXT PRIMARY KEY,
+          publish_revision INTEGER NOT NULL,
+          dismissed_at INTEGER NOT NULL
+        );
+      `);
+    }
   }
 ];
 

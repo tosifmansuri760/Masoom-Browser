@@ -16,9 +16,11 @@ import type {
   TabInfo,
   ThemeMode,
   ThemePreset,
+  UpdateStatus,
   VibeSoundMode,
   WindowMode
 } from '@shared/types';
+import { BannerBar } from './components/BannerBar';
 import { CommandPalette } from './components/CommandPalette';
 import { ElementPickerManager } from './components/ElementPicker';
 import { FindBar } from './components/FindBar';
@@ -27,6 +29,7 @@ import { ShieldPopover } from './components/ShieldPopover';
 import { Sidebar } from './components/Sidebar';
 import { TabBar } from './components/TabBar';
 import { Toolbar } from './components/Toolbar';
+import { UpdateBanner } from './components/UpdateBanner';
 import { vibeAudio } from './components/VibeAudio';
 import { BookmarksPage } from './pages/BookmarksPage';
 import { DownloadsPage } from './pages/DownloadsPage';
@@ -49,6 +52,7 @@ export const App: React.FC = () => {
   const [windowId, setWindowId] = useState(initialWindowId);
   const [mode, setMode] = useState<WindowMode>(initialMode);
   const [platform, setPlatform] = useState<NodeJS.Platform>('linux');
+  const [appVersion, setAppVersion] = useState<string>('2.0.0');
   const [settings, setSettings] = useState<BrowserSettings>(DEFAULT_SETTINGS);
   const [tabs, setTabs] = useState<TabInfo[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -63,6 +67,16 @@ export const App: React.FC = () => {
     connected: false,
     lastSyncedAt: 0,
     config: DEFAULT_REMOTE_CONFIG
+  });
+  const [dismissedBanners, setDismissedBanners] = useState<Record<string, number>>({});
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
+    state: 'idle',
+    release: null,
+    mandatory: false,
+    progressPercent: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
+    speedBytesPerSec: 0
   });
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string>('');
   const [unresponsiveTabs, setUnresponsiveTabs] = useState<Record<string, boolean>>({});
@@ -191,10 +205,13 @@ export const App: React.FC = () => {
         setWindowId(data.windowId);
         setMode(data.mode);
         setPlatform(data.platform);
+        if (data.appVersion) setAppVersion(data.appVersion);
         setSettings(data.settings);
         setBookmarksData(data.bookmarks);
         setAdblockStats(data.adblockStats);
         if (data.remoteConfig) setRemoteConfig(data.remoteConfig);
+        if (data.dismissedBanners) setDismissedBanners(data.dismissedBanners);
+        if (data.updateStatus) setUpdateStatus(data.updateStatus);
       }),
       window.masoomAPI.onTabsUpdated((data) => {
         setTabs(data.tabs);
@@ -208,6 +225,7 @@ export const App: React.FC = () => {
       window.masoomAPI.onReaderData((art) => setReaderArticle(art)),
       window.masoomAPI.onSplitViewUpdated(setSplitView),
       window.masoomAPI.onRemoteConfigUpdated(setRemoteConfig),
+      window.masoomAPI.onUpdateStatusUpdated(setUpdateStatus),
       window.masoomAPI.onSettingsUpdated(setSettings),
       window.masoomAPI.onBookmarksUpdated(setBookmarksData),
       window.masoomAPI.onDownloadsUpdated(setDownloads),
@@ -241,8 +259,8 @@ export const App: React.FC = () => {
     return () => unsubs.forEach((u) => u());
   }, [windowId]);
 
-  const allowLive = settings.telemetry?.allowLiveAdminThemes ?? true;
   const rc = remoteConfig.config;
+  const allowLive = (settings.telemetry?.allowLiveAdminThemes ?? true) && !rc.killSwitch?.disableRemoteThemes;
   const announcement = allowLive && rc.announcement?.enabled && rc.announcement.id !== dismissedAnnouncementId
     ? rc.announcement
     : null;
@@ -266,7 +284,12 @@ export const App: React.FC = () => {
     findOpen,
     permPrompt,
     announcement?.id,
-    announcement?.message
+    announcement?.message,
+    updateStatus.state,
+    updateStatus.dismissedVersion,
+    rc.banners,
+    dismissedBanners,
+    rc.killSwitch?.maintenanceMode
   ]);
 
   const handleNavigate = (input: string) => {
@@ -503,6 +526,36 @@ export const App: React.FC = () => {
               </>
             )}
 
+            <UpdateBanner
+              status={updateStatus}
+              onDownload={() => void window.masoomAPI.startUpdateDownload()}
+              onRestartInstall={() => void window.masoomAPI.restartAndInstallUpdate()}
+              onDismiss={() => void window.masoomAPI.dismissUpdate()}
+            />
+
+            {rc.killSwitch?.maintenanceMode && (
+              <div
+                className="announcement-bar"
+                style={{ background: '#422006', borderColor: '#f59e0b', color: '#fef3c7' }}
+              >
+                <span>
+                  <strong>Maintenance Notice:</strong> {rc.killSwitch.maintenanceMessage}
+                </span>
+              </div>
+            )}
+
+            <BannerBar
+              banners={rc.banners || []}
+              dismissed={dismissedBanners}
+              platform={platform}
+              appVersion={appVersion}
+              serverUrl={settings.telemetry?.serverUrl || ''}
+              onDismiss={(bannerId, publishRevision) => {
+                void window.masoomAPI.dismissBanner(bannerId, publishRevision).then(setDismissedBanners);
+              }}
+              onNavigate={handleNavigate}
+            />
+
             {announcement && (
               <div className="announcement-bar">
                 <span>{announcement.message}</span>
@@ -657,7 +710,17 @@ export const App: React.FC = () => {
               <NewTabPage
                 mode={mode}
                 stats={adblockStats}
-                background={settings.appearance.newTabBackground}
+                background={
+                  allowLive && remoteConfig.connected && rc.newTabBackground && rc.newTabBackground !== 'default'
+                    ? rc.newTabBackground
+                    : settings.appearance.newTabBackground
+                }
+                overlayOpacity={allowLive && remoteConfig.connected ? rc.newTabOverlayOpacity : 0.35}
+                overlayBlur={allowLive && remoteConfig.connected ? rc.newTabOverlayBlur : 0}
+                festivalPreset={allowLive && remoteConfig.connected ? rc.festivalPreset : 'default'}
+                greetingText={allowLive && remoteConfig.connected ? rc.greetingText : ''}
+                activeDailyRotation={allowLive && remoteConfig.connected ? rc.activeDailyRotation ?? null : null}
+                serverUrl={settings.telemetry?.serverUrl || ''}
                 showClock={settings.appearance.showClock}
                 showShortcuts={settings.appearance.showShortcuts}
                 showPrivacyStats={settings.appearance.showPrivacyStats}

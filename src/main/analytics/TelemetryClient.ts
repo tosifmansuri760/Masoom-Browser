@@ -8,7 +8,8 @@ export class TelemetryClient {
   constructor(
     private readonly database: MasoomDatabase,
     private readonly appVersion: string,
-    private readonly getSettings: () => BrowserSettings
+    private readonly getSettings: () => BrowserSettings,
+    private readonly isPaused: () => boolean = () => false
   ) {
     this.installId = this.database.getOrCreateInstallId();
   }
@@ -26,6 +27,7 @@ export class TelemetryClient {
   }
 
   async sendPing(): Promise<boolean> {
+    if (this.isPaused()) return false;
     const settings = this.getSettings();
     if (!settings.telemetry.enabled || !settings.telemetry.serverUrl) {
       return false;

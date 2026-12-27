@@ -22,6 +22,7 @@ import type {
   SplitViewState,
   SystemVersions,
   TabInfo,
+  UpdateStatus,
   WindowMode
 } from '../shared/types';
 
@@ -29,10 +30,13 @@ export interface WindowInitPayload {
   windowId: number;
   mode: WindowMode;
   platform: NodeJS.Platform;
+  appVersion: string;
   settings: BrowserSettings;
   bookmarks: { bookmarks: BookmarkItem[]; folders: BookmarkFolder[] };
   adblockStats: AdblockStats;
   remoteConfig: RemoteConfigStatus;
+  dismissedBanners: Record<string, number>;
+  updateStatus?: UpdateStatus;
 }
 
 const api = {
@@ -99,6 +103,14 @@ const api = {
   setSplitRatio: (windowId: number, ratio: number) =>
     ipcRenderer.invoke(IPC.SPLIT_VIEW_SET_RATIO, { windowId, ratio }) as Promise<SplitViewState>,
   getRemoteConfig: () => ipcRenderer.invoke(IPC.REMOTE_CONFIG_GET) as Promise<RemoteConfigStatus>,
+  dismissBanner: (bannerId: string, publishRevision: number) =>
+    ipcRenderer.invoke(IPC.REMOTE_BANNER_DISMISS, { bannerId, publishRevision }) as Promise<Record<string, number>>,
+  getDismissedBanners: () =>
+    ipcRenderer.invoke(IPC.REMOTE_BANNER_DISMISSED_GET) as Promise<Record<string, number>>,
+  getUpdateStatus: () => ipcRenderer.invoke(IPC.UPDATER_GET_STATUS) as Promise<UpdateStatus>,
+  startUpdateDownload: () => ipcRenderer.invoke(IPC.UPDATER_START_DOWNLOAD) as Promise<UpdateStatus>,
+  restartAndInstallUpdate: () => ipcRenderer.invoke(IPC.UPDATER_RESTART_INSTALL) as Promise<boolean>,
+  dismissUpdate: () => ipcRenderer.invoke(IPC.UPDATER_DISMISS) as Promise<void>,
 
   // Adblock
   getAdblockStats: (windowId?: number) =>
@@ -237,6 +249,11 @@ const api = {
     const handler = (_e: Electron.IpcRendererEvent, status: RemoteConfigStatus) => cb(status);
     ipcRenderer.on(IPC.REMOTE_CONFIG_UPDATED, handler);
     return () => ipcRenderer.removeListener(IPC.REMOTE_CONFIG_UPDATED, handler);
+  },
+  onUpdateStatusUpdated: (cb: (status: UpdateStatus) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, status: UpdateStatus) => cb(status);
+    ipcRenderer.on(IPC.UPDATER_STATUS_UPDATED, handler);
+    return () => ipcRenderer.removeListener(IPC.UPDATER_STATUS_UPDATED, handler);
   },
   onSettingsUpdated: (cb: (settings: BrowserSettings) => void) => {
     const handler = (_e: Electron.IpcRendererEvent, settings: BrowserSettings) => cb(settings);

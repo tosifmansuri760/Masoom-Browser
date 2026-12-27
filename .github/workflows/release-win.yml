@@ -25,11 +25,12 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies (Browser, Server, Admin)
+      - name: Install dependencies (Browser, Server, Admin, Netlify)
         run: |
           npm ci
           npm --prefix masoom-server ci
           npm --prefix masoom-admin ci
+          npm --prefix netlify/functions ci
 
       - name: Run typecheck, lint & unit tests
         run: |
@@ -39,6 +40,8 @@ jobs:
           npm --prefix masoom-server run typecheck
           npm --prefix masoom-server test
           npm --prefix masoom-admin run typecheck
+          npm --prefix netlify/functions run typecheck
+          npm --prefix netlify/functions test
 
       - name: Build Masoom Browser (.exe)
         run: |
@@ -58,7 +61,7 @@ jobs:
             masoom-admin/release/Masoom Admin.exe
             masoom-admin/release/Masoom Admin Setup *.exe
 
-      - name: Publish GitHub Release (v2.2.0)
+      - name: Publish GitHub Release (v2.3.0)
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,9 +69,9 @@ jobs:
           $browserFiles = @(Get-ChildItem -Path "dist\Masoom Setup *.exe", "dist\Masoom *.exe" | Select-Object -Unique -ExpandProperty FullName)
           $adminFiles = @(Get-ChildItem -Path "masoom-admin\release\Masoom Admin.exe", "masoom-admin\release\Masoom Admin Setup *.exe" | Select-Object -Unique -ExpandProperty FullName)
           $files = $browserFiles + $adminFiles
-          gh release view v2.2.0 2>$null
+          gh release view v2.3.0 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v2.2.0 $files --clobber
+            gh release upload v2.3.0 $files --clobber
           } else {
-            gh release create v2.2.0 $files --title "Masoom Browser & Admin v2.2.0" --notes "Masoom Browser & Masoom Admin v2.2.0 — Standalone Masoom Admin.exe, Strict Personal/Work/Fun Space Tab Isolation, and One-Click Black/White Theme Toggle."
+            gh release create v2.3.0 $files --title "Masoom Browser & Admin v2.3.0" --notes "Masoom Browser & Admin v2.3.0 — Netlify Serverless Backend, GitHub Releases In-App Auto-Updater, Dual Banners + Banner History, 12:00 AM IST Daily Rotations, Festival Themes, Snapshots & Rollback, Targeting, and Kill-Switch."
           }

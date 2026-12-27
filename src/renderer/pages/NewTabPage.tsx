@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import type { AdblockStats, HistoryItem, NewTabShortcut, RemoteConfigStatus, WindowMode } from '@shared/types';
+import type {
+  AdblockStats,
+  DailyRotationItem,
+  FestivalPreset,
+  HistoryItem,
+  NewTabShortcut,
+  RemoteConfigStatus,
+  WindowMode
+} from '@shared/types';
+import { resolveAssetUrl } from '../components/BannerBar';
 import { MascotArtwork } from '../components/MascotArtwork';
 import { MasoomLogo } from '../components/MasoomLogo';
 
@@ -9,10 +18,23 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+const FESTIVAL_ACCENTS: Record<FestivalPreset, string | undefined> = {
+  default: undefined,
+  diwali: 'radial-gradient(circle at top right, rgba(245, 158, 11, 0.14), transparent 55%)',
+  eid: 'radial-gradient(circle at top right, rgba(16, 185, 129, 0.14), transparent 55%)',
+  christmas: 'radial-gradient(circle at top right, rgba(239, 68, 68, 0.12), transparent 55%)'
+};
+
 export const NewTabPage: React.FC<{
   mode: WindowMode;
   stats: AdblockStats;
   background: string;
+  overlayOpacity?: number;
+  overlayBlur?: number;
+  festivalPreset?: FestivalPreset;
+  greetingText?: string;
+  activeDailyRotation?: DailyRotationItem | null;
+  serverUrl?: string;
   showClock?: boolean;
   showShortcuts?: boolean;
   showPrivacyStats?: boolean;
@@ -24,6 +46,12 @@ export const NewTabPage: React.FC<{
   mode,
   stats,
   background,
+  overlayOpacity = 0.35,
+  overlayBlur = 0,
+  festivalPreset = 'default',
+  greetingText = '',
+  activeDailyRotation = null,
+  serverUrl = '',
   showClock = true,
   showShortcuts = true,
   showPrivacyStats = true,
@@ -50,9 +78,13 @@ export const NewTabPage: React.FC<{
     return () => clearInterval(timer);
   }, [mode]);
 
-  const bgStyle: React.CSSProperties =
-    background && background !== 'default'
-      ? { backgroundImage: `url(${background})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+  const resolvedBg = background && background !== 'default' ? resolveAssetUrl(background, serverUrl) : undefined;
+  const festivalGradient = FESTIVAL_ACCENTS[festivalPreset];
+
+  const bgStyle: React.CSSProperties = resolvedBg
+    ? { backgroundImage: `url(${resolvedBg})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    : festivalGradient
+      ? { backgroundImage: festivalGradient }
       : {};
 
   const handleSaveShortcut = async () => {
@@ -78,10 +110,36 @@ export const NewTabPage: React.FC<{
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
+        position: 'relative',
         ...bgStyle
       }}
     >
-      <div style={{ maxWidth: 720, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
+      {resolvedBg && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: `rgba(20, 21, 23, ${Math.min(0.9, Math.max(0, overlayOpacity))})`,
+            backdropFilter: overlayBlur > 0 ? `blur(${overlayBlur}px)` : undefined,
+            pointerEvents: 'none'
+          }}
+        />
+      )}
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 720, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20, alignItems: 'center' }}>
+        {greetingText && (
+          <div
+            className="card"
+            style={{
+              padding: '6px 14px',
+              borderRadius: 999,
+              fontSize: 12.5,
+              borderColor: 'var(--accent)'
+            }}
+          >
+            {greetingText}
+          </div>
+        )}
+
         {showMascot && (
           <div style={{ marginTop: 4 }}>
             <MascotArtwork width={220} />
@@ -104,6 +162,24 @@ export const NewTabPage: React.FC<{
             <div className="muted" style={{ fontSize: 12.5 }}>
               {now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
             </div>
+          </div>
+        )}
+
+        {activeDailyRotation && (
+          <div
+            className="card"
+            style={{
+              width: '100%',
+              maxWidth: 560,
+              padding: '10px 16px',
+              background: activeDailyRotation.bgColor || 'var(--bg-chrome)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4
+            }}
+          >
+            <strong style={{ fontSize: 12.5 }}>{activeDailyRotation.title}</strong>
+            <span className="muted" style={{ fontSize: 12.5 }}>{activeDailyRotation.quote}</span>
           </div>
         )}
 

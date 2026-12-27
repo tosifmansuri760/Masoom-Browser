@@ -34,15 +34,32 @@ export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
   updatedAt: 0,
   themePreset: 'matte-graphite',
   accentColor: '#9ca3af',
+  festivalPreset: 'default',
+  greetingText: '',
   newTabMascotEnabled: true,
   newTabTagline: 'Your friendly private browser',
   newTabBackground: 'default',
+  newTabOverlayOpacity: 0.35,
+  newTabOverlayBlur: 0,
   announcement: {
     id: '',
     enabled: false,
     message: '',
     linkUrl: '',
     linkText: ''
+  },
+  banners: [],
+  dailyRotation: [],
+  activeDailyRotation: null,
+  appRelease: null,
+  targeting: {
+    targetPlatforms: ['windows', 'macos', 'linux']
+  },
+  killSwitch: {
+    disableRemoteThemes: false,
+    pauseTelemetry: false,
+    maintenanceMode: false,
+    maintenanceMessage: 'Masoom services are undergoing brief maintenance. Local browsing remains available.'
   },
   featuredShortcuts: [
     { title: 'YouTube', url: 'https://www.youtube.com' },

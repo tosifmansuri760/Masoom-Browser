@@ -46,14 +46,96 @@ export interface RemoteShortcut {
   url: string;
 }
 
+export type TargetPlatform = 'windows' | 'macos' | 'linux';
+export type FestivalPreset = 'default' | 'diwali' | 'eid' | 'christmas';
+export type BannerMode = 'temporary' | 'permanent';
+export type BannerStatus = 'active' | 'archived' | 'expired';
+
+export interface TargetingRule {
+  targetPlatforms: TargetPlatform[];
+  minVersion?: string;
+  maxVersion?: string;
+}
+
+export interface AppReleaseConfig {
+  latestVersion: string;
+  minRequiredVersion?: string;
+  releaseNotes: string;
+  downloadUrl: string;
+  sha256?: string;
+  targetPlatforms: TargetPlatform[];
+  rolloutEnabled: boolean;
+  publishedAt: number;
+}
+
+export type UpdateLifecycleState = 'idle' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
+
+export interface UpdateStatus {
+  state: UpdateLifecycleState;
+  release: AppReleaseConfig | null;
+  mandatory: boolean;
+  progressPercent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  speedBytesPerSec: number;
+  installerPath?: string;
+  errorMessage?: string;
+  dismissedVersion?: string;
+}
+
+export interface BannerRecord {
+  id: string;
+  mode: BannerMode;
+  title: string;
+  message: string;
+  imageUrl?: string;
+  imageKey?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  bgColor?: string;
+  startsAt?: number | null;
+  expiresAt?: number | null;
+  status: BannerStatus;
+  createdAt: number;
+  publishRevision: number;
+  targeting?: TargetingRule;
+}
+
+export interface DailyRotationItem {
+  id: string;
+  title: string;
+  quote: string;
+  imageUrl?: string;
+  bgColor?: string;
+}
+
+export interface KillSwitchConfig {
+  disableRemoteThemes: boolean;
+  pauseTelemetry: boolean;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+}
+
+export interface ConfigSnapshot {
+  id: string;
+  version: number;
+  createdAt: number;
+  label: string;
+  config: RemoteConfig;
+}
+
 export interface RemoteConfig {
   version: number;
   updatedAt: number;
   themePreset: ThemePreset;
   accentColor: string;
+  festivalPreset: FestivalPreset;
+  greetingText: string;
   newTabMascotEnabled: boolean;
   newTabTagline: string;
   newTabBackground: string;
+  newTabOverlayOpacity: number;
+  newTabOverlayBlur: number;
   announcement: {
     id: string;
     enabled: boolean;
@@ -61,6 +143,12 @@ export interface RemoteConfig {
     linkUrl?: string;
     linkText?: string;
   };
+  banners: BannerRecord[];
+  dailyRotation: DailyRotationItem[];
+  activeDailyRotation?: DailyRotationItem | null;
+  appRelease: AppReleaseConfig | null;
+  targeting: TargetingRule;
+  killSwitch: KillSwitchConfig;
   featuredShortcuts: RemoteShortcut[];
   featureFlags: {
     splitView: boolean;

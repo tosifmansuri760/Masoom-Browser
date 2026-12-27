@@ -64,30 +64,32 @@ npm run build:linux  # Linux (.AppImage & .deb)
 
 ---
 
-## Live Analytics & Admin Panel (`masoom-server/` & `masoom-admin/`)
+## Live Analytics, Netlify Backend & Standalone `Masoom Admin.exe`
 
-Masoom includes an optional self-hosted backend (`masoom-server/`) and Matte Graphite Admin Dashboard (`masoom-admin/`) for anonymous usage analytics (Online Now, DAU, Total Installs) and real-time Server-Sent Events (SSE) remote configuration (global themes, New Tab mascot/tagline, announcements, featured shortcuts, and feature flags).
+Masoom includes a **Netlify Serverless Backend** (`netlify/functions/` + Postgres/Neon + Netlify Blobs) and a **Standalone Desktop Admin App** (`masoom-admin/`, packaged as **`Masoom Admin.exe`**) with an embedded silent local fallback server for offline testing.
 
-### 1. Run `masoom-server`
+### 1. Deploy the Netlify Serverless Backend
+1. Create a free Postgres database (e.g. Neon) and copy its connection string (`DATABASE_URL`).
+2. Deploy this repository to **Netlify** (configured automatically by `netlify.toml`, routing `/api/*` to `netlify/functions/api`).
+3. Set these **Environment Variables** in Netlify Site Settings:
+   - `DATABASE_URL` — your Postgres/Neon connection string
+   - `ADMIN_PASSWORD` — your Admin login password
+   - `JWT_SECRET` — a long random secret string
+
+### 2. Build `Masoom Admin.exe` & `Masoom Setup.exe` with Baked-In Server URL
+Set `VITE_MASOOM_SERVER_URL` to your deployed Netlify URL when building so both apps auto-connect with zero terminal commands:
 ```bash
-cd masoom-server
-cp .env.example .env   # Set ADMIN_PASSWORD and JWT_SECRET
-npm install
-npm run build
-npm start              # Listens on http://127.0.0.1:4782
-```
-
-### 2. Run `masoom-admin`
-```bash
+VITE_MASOOM_SERVER_URL=https://your-site.netlify.app npm run build:win
 cd masoom-admin
-npm install
-npm run dev            # Opens on http://localhost:4783 (proxies /api to :4782)
+VITE_MASOOM_SERVER_URL=https://your-site.netlify.app npm run build:admin-exe
 ```
+- **Offline Testing:** If no external server is running, `Masoom Admin.exe` automatically starts a silent local fallback server on `http://127.0.0.1:4782` (default password: `masoom-admin-change-me`).
 
-### 3. Configure Production Server URL in Masoom Browser
-Open **Settings → Analytics & Live Admin** inside Masoom Browser:
-- Update **Masoom Admin / Analytics Server URL** (default: `http://127.0.0.1:4782`) to your deployed `https://...` server URL and click **Save URL**.
-- Users can opt out of anonymous heartbeat pings or live admin themes at any time from the same settings page.
+### 3. Rolling Out Updates via GitHub Releases
+1. Build or upload `Masoom.Setup.<version>.exe` to a **GitHub Release** on your repository.
+2. Copy the direct HTTPS download URL of the `.exe` asset (e.g., `https://github.com/<owner>/<repo>/releases/download/v2.3.0/Masoom.Setup.2.3.0.exe`).
+3. Open **`Masoom Admin.exe` → Software Updates**, paste the **Version**, optional **Min Required Version** / **SHA-256**, and the **Direct HTTPS `.exe` URL**, then click **Rollout Update**.
+4. Running Masoom Browsers detect the update automatically, download it inside Electron with live progress + SHA-256 verification, and prompt **Restart & Install**.
 
 ---
 

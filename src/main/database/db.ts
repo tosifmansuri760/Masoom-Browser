@@ -51,7 +51,14 @@ export class MasoomDatabase {
     }
     try {
       const parsed = JSON.parse(row.value) as Record<string, unknown>;
-      return deepMerge(structuredClone(DEFAULT_SETTINGS) as unknown as Record<string, unknown>, parsed) as unknown as BrowserSettings;
+      const merged = deepMerge(
+        structuredClone(DEFAULT_SETTINGS) as unknown as Record<string, unknown>,
+        parsed
+      ) as unknown as BrowserSettings;
+      if (!merged.telemetry.serverUrl || merged.telemetry.serverUrl === 'http://localhost:4100') {
+        merged.telemetry.serverUrl = DEFAULT_SETTINGS.telemetry.serverUrl;
+      }
+      return merged;
     } catch {
       return structuredClone(DEFAULT_SETTINGS);
     }
@@ -255,6 +262,28 @@ export class MasoomDatabase {
          ON CONFLICT(id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at`
       )
       .run(JSON.stringify(config), Date.now());
+  }
+
+  getDismissedBanners(): Record<string, number> {
+    const rows = this.db
+      .prepare('SELECT banner_id, publish_revision FROM dismissed_banners')
+      .all() as { banner_id: string; publish_revision: number }[];
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      out[r.banner_id] = r.publish_revision;
+    }
+    return out;
+  }
+
+  dismissBanner(bannerId: string, publishRevision: number): Record<string, number> {
+    this.db
+      .prepare(
+        `INSERT INTO dismissed_banners (banner_id, publish_revision, dismissed_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(banner_id) DO UPDATE SET publish_revision = excluded.publish_revision, dismissed_at = excluded.dismissed_at`
+      )
+      .run(bannerId, publishRevision, Date.now());
+    return this.getDismissedBanners();
   }
 
   close(): void {

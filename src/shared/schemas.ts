@@ -226,3 +226,8 @@ export const DownloadsSettingsSchema = z.object({
 });
 
 export const PartialSettingsSchema = z.record(z.unknown());
+
+export const BannerDismissSchema = z.object({
+  bannerId: z.string().min(1).max(120),
+  publishRevision: z.number().int().min(0)
+});

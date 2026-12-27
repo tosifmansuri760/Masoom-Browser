@@ -53,9 +53,16 @@ export const IPC = {
   // Omnibox & Suggestions
   OMNIBOX_SUGGEST: 'omnibox:suggest',
 
-  // Remote Config & Telemetry
+  // Remote Config, Banners, Updater & Telemetry
   REMOTE_CONFIG_GET: 'remote:get-config',
   REMOTE_CONFIG_UPDATED: 'remote:config-updated',
+  REMOTE_BANNER_DISMISS: 'remote:banner-dismiss',
+  REMOTE_BANNER_DISMISSED_GET: 'remote:banner-dismissed-get',
+  UPDATER_GET_STATUS: 'updater:get-status',
+  UPDATER_STATUS_UPDATED: 'updater:status-updated',
+  UPDATER_START_DOWNLOAD: 'updater:start-download',
+  UPDATER_RESTART_INSTALL: 'updater:restart-install',
+  UPDATER_DISMISS: 'updater:dismiss',
 
   // Adblocker & Element Picker
   ADBLOCK_GET_STATS: 'adblock:get-stats',

@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   Menu,
   WebContentsView,
+  app,
   dialog,
   session,
   shell,
@@ -27,6 +28,7 @@ import { classifyNetworkError, isExternalProtocol, isSafeNavigationUrl } from '.
 import { SessionManager } from '../tabs/SessionManager';
 import { PerformanceManager } from '../performance/PerformanceManager';
 import { TabManager } from '../tabs/TabManager';
+import type { AppUpdater } from '../updater/AppUpdater';
 import { PrivateWindowManager, buildPrivatePartitionName } from './PrivateWindowManager';
 
 interface ManagedWindow {
@@ -67,10 +69,16 @@ export class WindowManager {
       extensionsManager: ExtensionsManager;
       tabManager: TabManager;
       sessionManager: SessionManager;
+      appUpdater?: AppUpdater;
     }
   ) {
     this.deps.remoteConfigClient.on('updated', () => {
+      const cfg = this.deps.remoteConfigClient.getStatus().config;
+      this.deps.appUpdater?.checkRelease(cfg.appRelease ?? null);
       this.broadcastRemoteConfig();
+    });
+    this.deps.appUpdater?.on('status-updated', () => {
+      this.broadcastUpdateStatus();
     });
 
     this.performanceManager = new PerformanceManager(
@@ -181,16 +189,22 @@ export class WindowManager {
     win.on('unmaximize', syncBounds);
     win.on('enter-full-screen', syncBounds);
     win.on('leave-full-screen', syncBounds);
+    win.on('focus', () => {
+      void this.deps.remoteConfigClient.syncNow();
+    });
 
     win.webContents.once('did-finish-load', async () => {
       win.webContents.send(IPC.WINDOW_INIT, {
         windowId,
         mode,
         platform: process.platform,
+        appVersion: app.getVersion(),
         settings: this.deps.database.getSettings(),
         bookmarks: this.deps.bookmarksManager.getAll(),
         adblockStats: this.deps.adBlockEngine.getStats(),
-        remoteConfig: this.deps.remoteConfigClient.getStatus()
+        remoteConfig: this.deps.remoteConfigClient.getStatus(),
+        dismissedBanners: this.deps.database.getDismissedBanners(),
+        updateStatus: this.deps.appUpdater?.getStatus()
       });
 
       const settings = this.deps.database.getSettings();
@@ -1139,6 +1153,14 @@ export class WindowManager {
     const status = this.deps.remoteConfigClient.getStatus();
     for (const m of this.windows.values()) {
       if (!m.win.isDestroyed()) m.win.webContents.send(IPC.REMOTE_CONFIG_UPDATED, status);
+    }
+  }
+
+  broadcastUpdateStatus(): void {
+    const status = this.deps.appUpdater?.getStatus();
+    if (!status) return;
+    for (const m of this.windows.values()) {
+      if (!m.win.isDestroyed()) m.win.webContents.send(IPC.UPDATER_STATUS_UPDATED, status);
     }
   }
 

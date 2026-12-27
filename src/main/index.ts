@@ -2,6 +2,7 @@ import path from 'node:path';
 import { app, dialog, ipcMain } from 'electron';
 import { IPC } from '../shared/channels';
 import {
+  BannerDismissSchema,
   BookmarkAddSchema,
   BookmarkFolderSchema,
   BookmarkReorderSchema,
@@ -60,6 +61,7 @@ import { RemoteConfigClient } from './remote/RemoteConfigClient';
 import { validatePayload } from './security/guards';
 import { SessionManager } from './tabs/SessionManager';
 import { TabManager } from './tabs/TabManager';
+import { AppUpdater } from './updater/AppUpdater';
 
 if (process.env.MASOOM_USER_DATA) {
   app.setPath('userData', process.env.MASOOM_USER_DATA);
@@ -75,6 +77,7 @@ let database: MasoomDatabase;
 let windowManager: WindowManager;
 let telemetryClient: TelemetryClient;
 let remoteConfigClient: RemoteConfigClient;
+let appUpdater: AppUpdater;
 let sessionManager: SessionManager;
 let adBlockEngine: AdBlockEngine;
 
@@ -84,8 +87,15 @@ function bootstrap(): void {
 
   const permissionManager = new PermissionManager(database);
   const requestHardener = new RequestHardener();
-  telemetryClient = new TelemetryClient(database, app.getVersion(), () => database.getSettings());
   remoteConfigClient = new RemoteConfigClient(database, () => database.getSettings());
+  telemetryClient = new TelemetryClient(
+    database,
+    app.getVersion(),
+    () => database.getSettings(),
+    () => Boolean(remoteConfigClient.getStatus().config.killSwitch?.pauseTelemetry)
+  );
+  appUpdater = new AppUpdater(app.getVersion());
+  appUpdater.checkRelease(remoteConfigClient.getStatus().config.appRelease ?? null);
   const privateWindowManager = new PrivateWindowManager();
   adBlockEngine = new AdBlockEngine(database, () => database.getSettings());
   adBlockEngine.initSync();
@@ -115,7 +125,8 @@ function bootstrap(): void {
     downloadsManager,
     extensionsManager,
     tabManager,
-    sessionManager
+    sessionManager,
+    appUpdater
   });
   wmRef = windowManager;
 
@@ -313,8 +324,17 @@ function registerIpcHandlers(ctx: {
     return ctx.windowManager.setSplitRatio(windowId, ratio);
   });
 
-  // Remote Config
+  // Remote Config, Banners & App Updater
   ipcMain.handle(IPC.REMOTE_CONFIG_GET, () => ctx.remoteConfigClient.getStatus());
+  ipcMain.handle(IPC.REMOTE_BANNER_DISMISSED_GET, () => ctx.database.getDismissedBanners());
+  ipcMain.handle(IPC.REMOTE_BANNER_DISMISS, (_e, raw) => {
+    const { bannerId, publishRevision } = validatePayload(BannerDismissSchema, raw);
+    return ctx.database.dismissBanner(bannerId, publishRevision);
+  });
+  ipcMain.handle(IPC.UPDATER_GET_STATUS, () => appUpdater.getStatus());
+  ipcMain.handle(IPC.UPDATER_START_DOWNLOAD, () => appUpdater.startDownload());
+  ipcMain.handle(IPC.UPDATER_RESTART_INSTALL, () => appUpdater.restartAndInstall());
+  ipcMain.handle(IPC.UPDATER_DISMISS, () => appUpdater.dismiss());
 
   // Adblock & Cosmetic Rules
   ipcMain.handle(IPC.ADBLOCK_GET_STATS, (_e, raw) => {

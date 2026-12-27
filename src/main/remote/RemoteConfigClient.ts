@@ -1,13 +1,12 @@
 import { EventEmitter } from 'node:events';
-import http from 'node:http';
-import https from 'node:https';
 import type { BrowserSettings, RemoteConfig, RemoteConfigStatus } from '../../shared/types';
 import type { MasoomDatabase } from '../database/db';
 
+const POLL_INTERVAL_MS = 15_000;
+
 export class RemoteConfigClient extends EventEmitter {
   private status: RemoteConfigStatus;
-  private activeReq: http.ClientRequest | null = null;
-  private reconnectTimer: NodeJS.Timeout | null = null;
+  private pollTimer: NodeJS.Timeout | null = null;
   private stopped = false;
 
   constructor(
@@ -28,83 +27,38 @@ export class RemoteConfigClient extends EventEmitter {
 
   start(): void {
     this.stopped = false;
-    void this.fetchInitial().then(() => this.connectStream());
+    void this.syncNow();
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = setInterval(() => {
+      if (!this.stopped) void this.syncNow();
+    }, POLL_INTERVAL_MS);
   }
 
   restart(): void {
-    this.disconnectStream();
+    this.stop();
     this.start();
   }
 
-  private async fetchInitial(): Promise<void> {
+  async syncNow(): Promise<boolean> {
+    if (this.stopped) return false;
     const serverUrl = this.getSettings().telemetry.serverUrl?.replace(/\/+$/, '');
-    if (!serverUrl) return;
+    if (!serverUrl) return false;
+
     try {
-      const res = await fetch(`${serverUrl}/api/config`);
-      if (!res.ok) return;
+      const res = await fetch(`${serverUrl}/api/config`, {
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (!res.ok) {
+        this.setConnected(false);
+        return false;
+      }
       const cfg = (await res.json()) as RemoteConfig;
       this.applyConfig(cfg, true);
+      return true;
     } catch {
-      // Offline fallback uses cached SQLite config
-    }
-  }
-
-  private connectStream(): void {
-    if (this.stopped) return;
-    const serverUrl = this.getSettings().telemetry.serverUrl?.replace(/\/+$/, '');
-    if (!serverUrl) return;
-
-    let parsed: URL;
-    try {
-      parsed = new URL(`${serverUrl}/api/config/stream`);
-    } catch {
-      return;
-    }
-
-    const client = parsed.protocol === 'https:' ? https : http;
-    const req = client.get(
-      parsed,
-      { headers: { Accept: 'text/event-stream', 'Cache-Control': 'no-cache' } },
-      (res) => {
-        if (res.statusCode !== 200) {
-          this.setConnected(false);
-          res.resume();
-          this.scheduleReconnect();
-          return;
-        }
-        this.setConnected(true);
-        let buffer = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk: string) => {
-          buffer += chunk;
-          const frames = buffer.split('\n\n');
-          buffer = frames.pop() ?? '';
-          for (const frame of frames) {
-            const dataLine = frame
-              .split('\n')
-              .find((l) => l.startsWith('data:'));
-            if (!dataLine) continue;
-            try {
-              const payload = JSON.parse(dataLine.slice(5).trim()) as RemoteConfig;
-              this.applyConfig(payload, true);
-            } catch {
-              // ignore malformed SSE event
-            }
-          }
-        });
-        res.on('end', () => {
-          this.setConnected(false);
-          this.scheduleReconnect();
-        });
-      }
-    );
-
-    req.on('error', () => {
       this.setConnected(false);
-      this.scheduleReconnect();
-    });
-
-    this.activeReq = req;
+      return false;
+    }
   }
 
   private setConnected(connected: boolean): void {
@@ -123,28 +77,12 @@ export class RemoteConfigClient extends EventEmitter {
     this.emit('updated', this.getStatus());
   }
 
-  private scheduleReconnect(): void {
-    if (this.stopped || this.reconnectTimer) return;
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      this.connectStream();
-    }, 5000);
-  }
-
-  private disconnectStream(): void {
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    if (this.activeReq) {
-      this.activeReq.destroy();
-      this.activeReq = null;
-    }
-    this.status.connected = false;
-  }
-
   stop(): void {
     this.stopped = true;
-    this.disconnectStream();
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    this.status.connected = false;
   }
 }
