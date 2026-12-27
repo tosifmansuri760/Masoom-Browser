@@ -1,0 +1,11 @@
+Masoom Browser
+Copyright (c) 2026 Masoom Browser Contributors
+
+This product is built on the open-source Chromium framework (via Electron)
+without any Google-branded components, proprietary Google APIs, or Chrome
+trademarks.
+
+Third-Party Components:
+- Chromium (https://www.chromium.org/) — BSD-style open-source license.
+- Electron (https://www.electronjs.org/) — MIT License.
+- Tor (optional external or user-configured client, https://www.torproject.org/) — 3-clause BSD License.

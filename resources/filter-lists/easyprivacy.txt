@@ -1,0 +1,31 @@
+! Title: Masoom Bundled EasyPrivacy Baseline
+! Version: 2026.1
+||google-analytics.com^
+||googletagmanager.com^
+||googletagservices.com^
+||connect.facebook.net^
+||pixel.facebook.com^
+||an.facebook.com^
+||scorecardresearch.com^
+||quantserve.com^
+||hotjar.com^
+||mixpanel.com^
+||segment.io^
+||segment.com^
+||amplitude.com^
+||fullstory.com^
+||clarity.ms^
+||chartbeat.com^
+||newrelic.com^
+||nr-data.net^
+||sentry.io^
+||bugsnag.com^
+||omtrdc.net^
+||demdex.net^
+||krxd.net^
+||bluekai.com^
+||exelator.com^
+||rlcdn.com^
+||tapad.com^
+/ads/ga-audiences*
+/pixel.gif?*

@@ -1,0 +1,75 @@
+appId: com.masoom.browser
+productName: Masoom
+copyright: Copyright © 2026 Masoom Browser Contributors
+asar: true
+npmRebuild: true
+
+directories:
+  output: dist
+  buildResources: resources/icons
+
+files:
+  - out/**/*
+  - resources/icons/**/*
+  - package.json
+  - LICENSE
+  - NOTICE
+  - THIRD_PARTY_LICENSES.md
+
+protocols:
+  - name: HTTP Protocol
+    schemes:
+      - http
+  - name: HTTPS Protocol
+    schemes:
+      - https
+
+extraResources:
+  - from: resources/tor/${os}
+    to: tor/${os}
+    filter:
+      - "**/*"
+  - from: resources/tor/LICENSE-TOR.txt
+    to: tor/LICENSE-TOR.txt
+  - from: resources/filter-lists
+    to: filter-lists
+    filter:
+      - "**/*"
+  - from: THIRD_PARTY_LICENSES.md
+    to: THIRD_PARTY_LICENSES.md
+
+win:
+  target:
+    - nsis
+    - portable
+  icon: resources/icons/icon.png
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.productivity
+  icon: resources/icons/icon.png
+  extendInfo:
+    CFBundleURLTypes:
+      - CFBundleURLName: Web Browser URL
+        CFBundleURLSchemes:
+          - http
+          - https
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Network;WebBrowser;
+  icon: resources/icons/icon.png
+  maintainer: Masoom Browser Contributors
+  desktop:
+    entry:
+      MimeType: text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
