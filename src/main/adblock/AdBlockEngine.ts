@@ -192,6 +192,7 @@ export class AdBlockEngine {
     ses: Session,
     options: {
       getPageUrl: (wcId: number) => string;
+      onBeforeAnyRequest?: (details: Electron.OnBeforeRequestListenerDetails) => boolean;
       onBeforeTopLevel?: (details: Electron.OnBeforeRequestListenerDetails) => { cancel?: boolean; redirectURL?: string } | null;
       onBlocked: (wcId: number, counter: TabBlockCounter) => void;
     }
@@ -199,6 +200,10 @@ export class AdBlockEngine {
     ses.webRequest.onBeforeRequest(
       { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
       (details, callback) => {
+        if (options.onBeforeAnyRequest && options.onBeforeAnyRequest(details)) {
+          callback({ cancel: true });
+          return;
+        }
         if (details.url.startsWith('ws://') || details.url.startsWith('wss://')) {
           callback({ cancel: false });
           return;

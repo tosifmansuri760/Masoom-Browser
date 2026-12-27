@@ -21,6 +21,7 @@ import type { DownloadsManager } from '../downloads/downloads-manager';
 import type { ExtensionsManager } from '../extensions/extensions-manager';
 import type { HistoryManager } from '../history/history-manager';
 import { PermissionManager } from '../privacy/PermissionManager';
+import { PrivateVpnManager, shouldBlockPrivateRequest } from '../privacy/PrivateVpnManager';
 import { RequestHardener } from '../privacy/RequestHardener';
 import { extractAndSanitizeArticle } from '../reader/ReaderExtractor';
 import type { RemoteConfigClient } from '../remote/RemoteConfigClient';
@@ -70,6 +71,7 @@ export class WindowManager {
       tabManager: TabManager;
       sessionManager: SessionManager;
       appUpdater?: AppUpdater;
+      privateVpnManager?: PrivateVpnManager;
     }
   ) {
     this.deps.remoteConfigClient.on('updated', () => {
@@ -79,6 +81,9 @@ export class WindowManager {
     });
     this.deps.appUpdater?.on('status-updated', () => {
       this.broadcastUpdateStatus();
+    });
+    this.deps.privateVpnManager?.on('state-updated', () => {
+      this.broadcastPrivateVpnState();
     });
 
     this.performanceManager = new PerformanceManager(
@@ -116,10 +121,17 @@ export class WindowManager {
   private configureSession(ses: Session, mode: WindowMode, windowId: number): void {
     this.deps.adBlockEngine.attachToSession(ses, {
       getPageUrl: (wcId) => this.getPageUrlForWebContentsId(wcId),
+      onBeforeAnyRequest: (details) =>
+        mode !== 'normal' &&
+        Boolean(this.deps.privateVpnManager && shouldBlockPrivateRequest(details.url, this.deps.privateVpnManager.getState())),
       onBeforeTopLevel: (details) =>
         this.deps.requestHardener.hardenTopLevelRequest(details.url, this.deps.database.getSettings()),
       onBlocked: () => this.broadcastAdblockStats()
     });
+
+    if (mode !== 'normal') {
+      void this.deps.privateVpnManager?.attachToPrivateSession(ses);
+    }
 
     this.deps.requestHardener.applyPrivacyHeaders(ses, () => this.deps.database.getSettings());
 
@@ -204,7 +216,8 @@ export class WindowManager {
         adblockStats: this.deps.adBlockEngine.getStats(),
         remoteConfig: this.deps.remoteConfigClient.getStatus(),
         dismissedBanners: this.deps.database.getDismissedBanners(),
-        updateStatus: this.deps.appUpdater?.getStatus()
+        updateStatus: this.deps.appUpdater?.getStatus(),
+        privateVpnState: this.deps.privateVpnManager?.getState()
       });
 
       const settings = this.deps.database.getSettings();
@@ -261,6 +274,7 @@ export class WindowManager {
       this.windows.delete(windowId);
 
       if (mode !== 'normal') {
+        this.deps.privateVpnManager?.detachSession(managed.session);
         await this.deps.privateWindowManager.teardownWindow(
           windowId,
           this.deps.database.getSettings().privateMode.clearOnClose
@@ -1161,6 +1175,16 @@ export class WindowManager {
     if (!status) return;
     for (const m of this.windows.values()) {
       if (!m.win.isDestroyed()) m.win.webContents.send(IPC.UPDATER_STATUS_UPDATED, status);
+    }
+  }
+
+  broadcastPrivateVpnState(): void {
+    const state = this.deps.privateVpnManager?.getState();
+    if (!state) return;
+    for (const m of this.windows.values()) {
+      if (!m.win.isDestroyed() && m.mode !== 'normal') {
+        m.win.webContents.send(IPC.PRIVATE_VPN_STATE_UPDATED, state);
+      }
     }
   }
 

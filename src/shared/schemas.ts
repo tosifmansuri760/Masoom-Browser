@@ -231,3 +231,24 @@ export const BannerDismissSchema = z.object({
   bannerId: z.string().min(1).max(120),
   publishRevision: z.number().int().min(0)
 });
+
+export const VpnProfileSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  protocol: z.enum(['socks5h', 'socks5', 'https', 'http']),
+  host: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .refine((h) => !/[\s/;@?#]/.test(h), 'Invalid VPN host'),
+  port: z.number().int().min(1).max(65535),
+  username: z.string().max(128).optional(),
+  password: z.string().max(256).optional()
+});
+
+export const VpnToggleSchema = z.object({
+  enabled: z.boolean(),
+  killSwitch: z.boolean().optional()
+});
+
+export const VpnProfileIdSchema = z.string().min(1).max(80);

@@ -106,9 +106,9 @@ export class PermissionManager {
     });
   }
 
-  applyWebContentsPrivacy(wc: WebContents, _mode: WindowMode): void {
+  applyWebContentsPrivacy(wc: WebContents, mode: WindowMode): void {
     const settings = this.database.getSettings();
-    if (settings.privacy.fingerprintingResistance) {
+    if (mode !== 'normal' || settings.privacy.fingerprintingResistance) {
       wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
     }
   }

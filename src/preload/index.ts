@@ -16,6 +16,7 @@ import type {
   OmniboxSuggestion,
   PermissionDecision,
   PermissionRecord,
+  PrivateVpnState,
   ReaderArticle,
   RemoteConfigStatus,
   SpaceId,
@@ -23,6 +24,7 @@ import type {
   SystemVersions,
   TabInfo,
   UpdateStatus,
+  VpnProfile,
   WindowMode
 } from '../shared/types';
 
@@ -37,6 +39,7 @@ export interface WindowInitPayload {
   remoteConfig: RemoteConfigStatus;
   dismissedBanners: Record<string, number>;
   updateStatus?: UpdateStatus;
+  privateVpnState?: PrivateVpnState;
 }
 
 const api = {
@@ -111,6 +114,18 @@ const api = {
   startUpdateDownload: () => ipcRenderer.invoke(IPC.UPDATER_START_DOWNLOAD) as Promise<UpdateStatus>,
   restartAndInstallUpdate: () => ipcRenderer.invoke(IPC.UPDATER_RESTART_INSTALL) as Promise<boolean>,
   dismissUpdate: () => ipcRenderer.invoke(IPC.UPDATER_DISMISS) as Promise<void>,
+
+  // Private Mode VPN
+  getPrivateVpnState: () => ipcRenderer.invoke(IPC.PRIVATE_VPN_GET_STATE) as Promise<PrivateVpnState>,
+  togglePrivateVpn: (enabled: boolean, killSwitch?: boolean) =>
+    ipcRenderer.invoke(IPC.PRIVATE_VPN_TOGGLE, { enabled, killSwitch }) as Promise<PrivateVpnState>,
+  testPrivateVpn: () => ipcRenderer.invoke(IPC.PRIVATE_VPN_TEST) as Promise<PrivateVpnState>,
+  addPrivateVpnProfile: (profile: Omit<VpnProfile, 'id'>) =>
+    ipcRenderer.invoke(IPC.PRIVATE_VPN_ADD_PROFILE, profile) as Promise<PrivateVpnState>,
+  removePrivateVpnProfile: (id: string) =>
+    ipcRenderer.invoke(IPC.PRIVATE_VPN_REMOVE_PROFILE, id) as Promise<PrivateVpnState>,
+  selectPrivateVpnProfile: (id: string) =>
+    ipcRenderer.invoke(IPC.PRIVATE_VPN_SELECT_PROFILE, id) as Promise<PrivateVpnState>,
 
   // Adblock
   getAdblockStats: (windowId?: number) =>
@@ -254,6 +269,11 @@ const api = {
     const handler = (_e: Electron.IpcRendererEvent, status: UpdateStatus) => cb(status);
     ipcRenderer.on(IPC.UPDATER_STATUS_UPDATED, handler);
     return () => ipcRenderer.removeListener(IPC.UPDATER_STATUS_UPDATED, handler);
+  },
+  onPrivateVpnStateUpdated: (cb: (state: PrivateVpnState) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, state: PrivateVpnState) => cb(state);
+    ipcRenderer.on(IPC.PRIVATE_VPN_STATE_UPDATED, handler);
+    return () => ipcRenderer.removeListener(IPC.PRIVATE_VPN_STATE_UPDATED, handler);
   },
   onSettingsUpdated: (cb: (settings: BrowserSettings) => void) => {
     const handler = (_e: Electron.IpcRendererEvent, settings: BrowserSettings) => cb(settings);

@@ -41,6 +41,9 @@ import {
   TabSwitchRelativeSchema,
   TabZoomSchema,
   TelemetrySettingsSchema,
+  VpnProfileIdSchema,
+  VpnProfileSchema,
+  VpnToggleSchema,
   WindowIdSchema,
   WindowMetricsSchema
 } from '../shared/schemas';
@@ -56,6 +59,7 @@ import { ExtensionManager } from './extensions/ExtensionManager';
 import { HistoryManager } from './history/history-manager';
 import { shouldDisableHardwareAcceleration } from './performance/PerformanceManager';
 import { PermissionManager } from './privacy/PermissionManager';
+import { PrivateVpnManager } from './privacy/PrivateVpnManager';
 import { RequestHardener } from './privacy/RequestHardener';
 import { RemoteConfigClient } from './remote/RemoteConfigClient';
 import { validatePayload } from './security/guards';
@@ -80,6 +84,7 @@ let remoteConfigClient: RemoteConfigClient;
 let appUpdater: AppUpdater;
 let sessionManager: SessionManager;
 let adBlockEngine: AdBlockEngine;
+let privateVpnManager: PrivateVpnManager;
 
 function bootstrap(): void {
   const dbPath = path.join(app.getPath('userData'), 'masoom.db');
@@ -108,6 +113,10 @@ function bootstrap(): void {
   sessionManager = new SessionManager(database);
 
   let wmRef: WindowManager | null = null;
+  privateVpnManager = new PrivateVpnManager(database);
+  privateVpnManager.on('state-updated', () => {
+    wmRef?.broadcastPrivateVpnState();
+  });
   const downloadsManager = new DownloadsManager(database, () => {
     wmRef?.broadcastDownloads();
   });
@@ -118,6 +127,7 @@ function bootstrap(): void {
     requestHardener,
     remoteConfigClient,
     privateWindowManager,
+    privateVpnManager,
     adBlockEngine,
     cosmeticInjector,
     bookmarksManager,
@@ -133,6 +143,7 @@ function bootstrap(): void {
   registerIpcHandlers({
     database,
     permissionManager,
+    privateVpnManager,
     telemetryClient,
     remoteConfigClient,
     adBlockEngine,
@@ -153,6 +164,7 @@ function bootstrap(): void {
 function registerIpcHandlers(ctx: {
   database: MasoomDatabase;
   permissionManager: PermissionManager;
+  privateVpnManager: PrivateVpnManager;
   telemetryClient: TelemetryClient;
   remoteConfigClient: RemoteConfigClient;
   adBlockEngine: AdBlockEngine;
@@ -335,6 +347,26 @@ function registerIpcHandlers(ctx: {
   ipcMain.handle(IPC.UPDATER_START_DOWNLOAD, () => appUpdater.startDownload());
   ipcMain.handle(IPC.UPDATER_RESTART_INSTALL, () => appUpdater.restartAndInstall());
   ipcMain.handle(IPC.UPDATER_DISMISS, () => appUpdater.dismiss());
+
+  // Private Mode VPN
+  ipcMain.handle(IPC.PRIVATE_VPN_GET_STATE, () => ctx.privateVpnManager.getState());
+  ipcMain.handle(IPC.PRIVATE_VPN_TOGGLE, (_e, raw) => {
+    const { enabled, killSwitch } = validatePayload(VpnToggleSchema, raw);
+    return ctx.privateVpnManager.setEnabled(enabled, killSwitch);
+  });
+  ipcMain.handle(IPC.PRIVATE_VPN_TEST, () => ctx.privateVpnManager.connectAndVerify());
+  ipcMain.handle(IPC.PRIVATE_VPN_ADD_PROFILE, (_e, raw) => {
+    const profile = validatePayload(VpnProfileSchema, raw);
+    return ctx.privateVpnManager.addProfile(profile);
+  });
+  ipcMain.handle(IPC.PRIVATE_VPN_REMOVE_PROFILE, (_e, raw) => {
+    const id = validatePayload(VpnProfileIdSchema, raw);
+    return ctx.privateVpnManager.removeProfile(id);
+  });
+  ipcMain.handle(IPC.PRIVATE_VPN_SELECT_PROFILE, (_e, raw) => {
+    const id = validatePayload(VpnProfileIdSchema, raw);
+    return ctx.privateVpnManager.selectProfile(id);
+  });
 
   // Adblock & Cosmetic Rules
   ipcMain.handle(IPC.ADBLOCK_GET_STATS, (_e, raw) => {
@@ -594,6 +626,17 @@ app.on('certificate-error', (event, wc, url, error, _cert, callback) => {
   event.preventDefault();
   callback(false);
   windowManager?.handleCertificateError(wc.id, url, error);
+});
+
+// Supply Private Mode VPN proxy credentials only for non-persistent private sessions
+app.on('login', (event, webContents, _details, authInfo, callback) => {
+  if (authInfo.isProxy && !webContents.session.isPersistent()) {
+    const prof = privateVpnManager?.getActiveProfile();
+    if (prof?.username) {
+      event.preventDefault();
+      callback(prof.username, prof.password || '');
+    }
+  }
 });
 
 app.whenReady().then(bootstrap);

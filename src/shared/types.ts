@@ -47,6 +47,29 @@ export interface RemoteShortcut {
 }
 
 export type TargetPlatform = 'windows' | 'macos' | 'linux';
+export type VpnProtocol = 'socks5h' | 'socks5' | 'https' | 'http';
+
+export interface VpnProfile {
+  id: string;
+  name: string;
+  protocol: VpnProtocol;
+  host: string;
+  port: number;
+  username?: string;
+  password?: string;
+}
+
+export interface PrivateVpnState {
+  enabled: boolean;
+  status: 'disconnected' | 'connecting' | 'connected' | 'error';
+  killSwitch: boolean;
+  activeProfileId: string | null;
+  profiles: VpnProfile[];
+  latencyMs?: number;
+  exitIp?: string;
+  errorMessage?: string;
+}
+
 export type FestivalPreset = 'default' | 'diwali' | 'eid' | 'christmas';
 export type BannerMode = 'temporary' | 'permanent';
 export type BannerStatus = 'active' | 'archived' | 'expired';
@@ -193,6 +216,12 @@ export interface BrowserSettings {
   privateMode: {
     blockThirdPartyCookies: boolean;
     clearOnClose: boolean;
+    vpn: {
+      enabled: boolean;
+      killSwitch: boolean;
+      activeProfileId: string | null;
+      profiles: VpnProfile[];
+    };
   };
   telemetry: {
     enabled: boolean;

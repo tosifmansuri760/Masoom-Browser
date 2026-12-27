@@ -109,7 +109,13 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   },
   privateMode: {
     blockThirdPartyCookies: true,
-    clearOnClose: true
+    clearOnClose: true,
+    vpn: {
+      enabled: false,
+      killSwitch: true,
+      activeProfileId: null,
+      profiles: []
+    }
   },
   telemetry: {
     enabled: true,

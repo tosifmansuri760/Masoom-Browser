@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type {
   OmniboxSuggestion,
+  PrivateVpnState,
   SpaceId,
   SplitViewState,
   TabInfo,
@@ -57,6 +58,8 @@ interface SidebarProps {
   onCycleVibeMode: () => void;
   onToggleCollapse: () => void;
   onNewPrivateWindow: () => void;
+  vpnState?: PrivateVpnState;
+  onToggleVpn?: () => void;
 }
 
 const SPACES: { id: SpaceId; label: string }[] = [
@@ -92,7 +95,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleSplitView,
   onCycleVibeMode,
   onToggleCollapse,
-  onNewPrivateWindow
+  onNewPrivateWindow,
+  vpnState,
+  onToggleVpn
 }) => {
   const [address, setAddress] = useState(activeTab?.url || 'masoom://newtab');
   const [suggestions, setSuggestions] = useState<OmniboxSuggestion[]>([]);
@@ -211,6 +216,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {activeTab?.loading ? <X size={14} /> : <RotateCw size={14} />}
           </button>
           <div style={{ flex: 1 }} />
+          {mode === 'private' && vpnState && (
+            <button
+              className="icon-btn"
+              data-testid="sidebar-vpn-btn"
+              title={
+                vpnState.profiles.length === 0
+                  ? 'Configure Private VPN'
+                  : vpnState.enabled
+                    ? `Private VPN: ${vpnState.status} (Click to disconnect)`
+                    : 'Private VPN: Off (Click to connect)'
+              }
+              onClick={() => {
+                if (vpnState.profiles.length === 0) {
+                  onNavigate('masoom://private-newtab');
+                } else {
+                  onToggleVpn?.();
+                }
+              }}
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                padding: '0 7px',
+                width: 'auto',
+                borderRadius: 6,
+                border: '1px solid var(--border)',
+                color:
+                  vpnState.status === 'connected'
+                    ? '#22c55e'
+                    : vpnState.status === 'error'
+                      ? '#ef4444'
+                      : vpnState.status === 'connecting'
+                        ? '#f59e0b'
+                        : 'var(--text-muted)'
+              }}
+            >
+              {vpnState.status === 'connected'
+                ? 'VPN: ON'
+                : vpnState.status === 'connecting'
+                  ? 'VPN: ...'
+                  : vpnState.status === 'error'
+                    ? 'VPN: ERR'
+                    : 'VPN: OFF'}
+            </button>
+          )}
           <button
             className="icon-btn"
             title="Open New Private Window (Ctrl/Cmd+Shift+N)"

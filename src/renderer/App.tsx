@@ -9,6 +9,7 @@ import type {
   DownloadItem,
   ErrorPageInfo,
   HistoryClearRange,
+  PrivateVpnState,
   ReaderArticle,
   RemoteConfigStatus,
   SpaceId,
@@ -94,6 +95,13 @@ export const App: React.FC = () => {
     tabBlockedDomains: [],
     lastListUpdateAt: 0,
     activeRulesCount: 0
+  });
+  const [privateVpnState, setPrivateVpnState] = useState<PrivateVpnState>({
+    enabled: false,
+    killSwitch: true,
+    status: 'disconnected',
+    activeProfileId: null,
+    profiles: []
   });
 
   const [overlaySection, setOverlaySection] = useState<string | null>(null);
@@ -212,6 +220,7 @@ export const App: React.FC = () => {
         if (data.remoteConfig) setRemoteConfig(data.remoteConfig);
         if (data.dismissedBanners) setDismissedBanners(data.dismissedBanners);
         if (data.updateStatus) setUpdateStatus(data.updateStatus);
+        if (data.privateVpnState) setPrivateVpnState(data.privateVpnState);
       }),
       window.masoomAPI.onTabsUpdated((data) => {
         setTabs(data.tabs);
@@ -226,6 +235,7 @@ export const App: React.FC = () => {
       window.masoomAPI.onSplitViewUpdated(setSplitView),
       window.masoomAPI.onRemoteConfigUpdated(setRemoteConfig),
       window.masoomAPI.onUpdateStatusUpdated(setUpdateStatus),
+      window.masoomAPI.onPrivateVpnStateUpdated(setPrivateVpnState),
       window.masoomAPI.onSettingsUpdated(setSettings),
       window.masoomAPI.onBookmarksUpdated(setBookmarksData),
       window.masoomAPI.onDownloadsUpdated(setDownloads),
@@ -447,6 +457,8 @@ export const App: React.FC = () => {
               onCycleVibeMode={handleCycleVibeMode}
               onToggleCollapse={handleToggleSidebar}
               onNewPrivateWindow={() => void window.masoomAPI.newWindow('private')}
+              vpnState={mode === 'private' ? privateVpnState : undefined}
+              onToggleVpn={() => void window.masoomAPI.togglePrivateVpn(!privateVpnState.enabled)}
             />
           </aside>
         )}
@@ -705,7 +717,7 @@ export const App: React.FC = () => {
             ) : activeTab?.url === 'masoom://extensions' ? (
               <ExtensionsPage settings={settings} />
             ) : activeTab?.url === 'masoom://private' || activeTab?.url === 'masoom://private-newtab' ? (
-              <PrivateExplainerPage onNavigate={handleNavigate} />
+              <PrivateExplainerPage vpnState={privateVpnState} onNavigate={handleNavigate} />
             ) : activeTab?.url === 'masoom://newtab' ? (
               <NewTabPage
                 mode={mode}

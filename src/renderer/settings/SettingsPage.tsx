@@ -13,6 +13,7 @@ import type {
   SystemVersions,
   ThemeMode,
   ThemePreset,
+  VpnProtocol,
   WebRtcPolicy
 } from '@shared/types';
 
@@ -32,7 +33,7 @@ const SECTIONS = [
   { id: 'general', label: 'General & Search', keywords: 'startup homepage language default browser search engine' },
   { id: 'appearance', label: 'Appearance & Sidebar', keywords: 'theme dark light matte graphite sidebar layout mascot accent color clock shortcuts' },
   { id: 'privacy', label: 'Privacy & Security', keywords: 'https cookies tracking webrtc fingerprint clear data' },
-  { id: 'private', label: 'Private Browsing', keywords: 'incognito private clear close' },
+  { id: 'private', label: 'Private Browsing & VPN', keywords: 'incognito private clear close vpn proxy socks5 kill-switch' },
   { id: 'analytics', label: 'Analytics & Live Admin', keywords: 'telemetry analytics ping remote config live theme server' },
   { id: 'adblock', label: 'Ad Blocker & Filters', keywords: 'adblock easylist easyprivacy cosmetic allowlist' },
   { id: 'permissions', label: 'Site Permissions', keywords: 'camera microphone location notifications usb' },
@@ -72,6 +73,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [updateCheckMsg, setUpdateCheckMsg] = useState('');
   const [licensesText, setLicensesText] = useState('');
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [vpnName, setVpnName] = useState('');
+  const [vpnProto, setVpnProto] = useState<VpnProtocol>('socks5h');
+  const [vpnHost, setVpnHost] = useState('');
+  const [vpnPort, setVpnPort] = useState('1080');
+  const [vpnUser, setVpnUser] = useState('');
+  const [vpnPass, setVpnPass] = useState('');
+  const [vpnMsg, setVpnMsg] = useState('');
 
   useEffect(() => {
     setCustomRulesText((settings.adblock.customRules || []).join('\n'));
@@ -471,7 +479,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         {section === 'private' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h2 style={{ marginTop: 0 }}>Private Browsing</h2>
+            <h2 style={{ marginTop: 0 }}>Private Browsing &amp; VPN</h2>
             <label style={{ display: 'flex', gap: 10 }}>
               <input
                 type="checkbox"
@@ -488,6 +496,148 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               />
               Destroy all storage, cache, and auth data when Private window closes
             </label>
+
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <strong>Private Mode VPN</strong>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    Applies strictly to Private windows. Normal windows remain direct.
+                  </div>
+                </div>
+                <button
+                  className={settings.privateMode.vpn.enabled ? 'btn-danger' : 'btn-primary'}
+                  disabled={!settings.privateMode.vpn.enabled && settings.privateMode.vpn.profiles.length === 0}
+                  onClick={() => void window.masoomAPI.togglePrivateVpn(!settings.privateMode.vpn.enabled)}
+                >
+                  {settings.privateMode.vpn.enabled ? 'Disable VPN' : 'Enable VPN'}
+                </button>
+              </div>
+
+              <label style={{ display: 'flex', gap: 10 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.privateMode.vpn.killSwitch}
+                  onChange={(e) =>
+                    void window.masoomAPI.togglePrivateVpn(settings.privateMode.vpn.enabled, e.target.checked)
+                  }
+                />
+                <span>
+                  <strong>Fail-Closed Kill-Switch:</strong> Block all Private Mode requests if the VPN is disconnected or unreachable.
+                </span>
+              </label>
+
+              {settings.privateMode.vpn.profiles.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {settings.privateMode.vpn.profiles.map((p) => (
+                    <div
+                      key={p.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        border: '1px solid var(--border)'
+                      }}
+                    >
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                        <input
+                          type="radio"
+                          name="settings-vpn-profile"
+                          checked={p.id === settings.privateMode.vpn.activeProfileId}
+                          onChange={() => void window.masoomAPI.selectPrivateVpnProfile(p.id)}
+                        />
+                        <strong>{p.name}</strong>
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          {p.protocol}://{p.host}:{p.port}
+                        </span>
+                      </label>
+                      <button
+                        className="btn-secondary"
+                        style={{ fontSize: 11, padding: '2px 8px' }}
+                        onClick={() => void window.masoomAPI.removePrivateVpnProfile(p.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+                <input
+                  className="input-field"
+                  placeholder="Server name"
+                  value={vpnName}
+                  onChange={(e) => setVpnName(e.target.value)}
+                />
+                <select
+                  className="input-field"
+                  value={vpnProto}
+                  onChange={(e) => setVpnProto(e.target.value as VpnProtocol)}
+                >
+                  <option value="socks5h">SOCKS5h (DNS via VPN)</option>
+                  <option value="socks5">SOCKS5</option>
+                  <option value="https">HTTPS Proxy</option>
+                  <option value="http">HTTP Proxy</option>
+                </select>
+                <input
+                  className="input-field"
+                  placeholder="Host / IP"
+                  value={vpnHost}
+                  onChange={(e) => setVpnHost(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="Port"
+                  value={vpnPort}
+                  onChange={(e) => setVpnPort(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="Username (optional)"
+                  value={vpnUser}
+                  onChange={(e) => setVpnUser(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  type="password"
+                  placeholder="Password (optional)"
+                  value={vpnPass}
+                  onChange={(e) => setVpnPass(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="muted" style={{ fontSize: 12 }}>{vpnMsg}</span>
+                <button
+                  className="btn-primary"
+                  onClick={async () => {
+                    const pNum = Number(vpnPort);
+                    if (!vpnName.trim() || !vpnHost.trim() || !Number.isInteger(pNum) || pNum < 1 || pNum > 65535) {
+                      setVpnMsg('Enter a valid name, host, and port.');
+                      return;
+                    }
+                    await window.masoomAPI.addPrivateVpnProfile({
+                      name: vpnName.trim(),
+                      protocol: vpnProto,
+                      host: vpnHost.trim(),
+                      port: pNum,
+                      username: vpnUser.trim() || undefined,
+                      password: vpnPass || undefined
+                    });
+                    setVpnName('');
+                    setVpnHost('');
+                    setVpnPort('1080');
+                    setVpnUser('');
+                    setVpnPass('');
+                    setVpnMsg('VPN server saved.');
+                  }}
+                >
+                  Add VPN Server
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

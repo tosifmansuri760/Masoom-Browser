@@ -63,6 +63,13 @@ export const IPC = {
   UPDATER_START_DOWNLOAD: 'updater:start-download',
   UPDATER_RESTART_INSTALL: 'updater:restart-install',
   UPDATER_DISMISS: 'updater:dismiss',
+  PRIVATE_VPN_GET_STATE: 'private-vpn:get-state',
+  PRIVATE_VPN_STATE_UPDATED: 'private-vpn:state-updated',
+  PRIVATE_VPN_TOGGLE: 'private-vpn:toggle',
+  PRIVATE_VPN_TEST: 'private-vpn:test',
+  PRIVATE_VPN_ADD_PROFILE: 'private-vpn:add-profile',
+  PRIVATE_VPN_REMOVE_PROFILE: 'private-vpn:remove-profile',
+  PRIVATE_VPN_SELECT_PROFILE: 'private-vpn:select-profile',
 
   // Adblocker & Element Picker
   ADBLOCK_GET_STATS: 'adblock:get-stats',
